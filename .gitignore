@@ -217,3 +217,7 @@ processed-ids.txt
 # link status, built in CI (scripts/linkcheck)
 /data/linkcheck.json
 /static/linkcheck.json
+
+# pull request numbers for /stats/, built in CI (scripts/stats)
+/data/prstats.json
+/static/prstats.json

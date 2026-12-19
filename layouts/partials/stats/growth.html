@@ -1,0 +1,29 @@
+{{/* Cumulative line chart as SVG. Context: dict "items" (slice of dict label value total) "label". */}}
+{{- $items := .items -}}
+{{- $n := len $items -}}
+{{- $max := 1 -}}
+{{- range $items }}{{ if gt .total $max }}{{ $max = .total }}{{ end }}{{ end -}}
+{{- $step := 10 }}{{ range slice 25 50 100 200 250 500 1000 }}{{ if gt (div $max $step) 4 }}{{ $step = . }}{{ end }}{{ end -}}
+{{- $W := 720.0 }}{{ $H := 260.0 }}{{ $top := 14.0 }}{{ $left := 40.0 }}{{ $bottom := 24.0 -}}
+{{- $top2 := mul (add (int (div $max $step)) 1) $step -}}
+{{- $dx := div (sub $W $left) (math.Max 1 (sub $n 1)) -}}
+{{- $pts := slice -}}
+{{- range $i, $it := $items }}{{ $pts = $pts | append (printf "%.1f,%.1f" (add $left (mul $dx $i)) (sub (add $top $H) (div (mul $H .total) $top2))) }}{{ end -}}
+<svg class="chart" viewBox="0 0 {{ $W }} {{ add $H (add $top $bottom) }}" role="img" aria-label="{{ .label }}">
+  {{- range seq 0 $step $top2 }}
+  {{- $y := sub (add $top $H) (div (mul $H .) $top2) }}
+  <line class="grid" x1="{{ $left }}" x2="{{ $W }}" y1="{{ $y }}" y2="{{ $y }}"/>
+  <text class="tick" x="{{ sub $left 6 }}" y="{{ add $y 4 }}" text-anchor="end">{{ . }}</text>
+  {{- end }}
+  {{- $lastYear := "" }}
+  {{- range $i, $it := $items }}{{ $yr := substr .label 0 4 }}{{ if and (ne $yr $lastYear) (strings.HasSuffix .label "-01") }}
+  <text class="tick" x="{{ add $left (mul $dx $i) }}" y="{{ add (add $top $H) 17 }}" text-anchor="middle">{{ $yr }}</text>{{ end }}{{ $lastYear = $yr }}{{ end }}
+  <polygon class="area" points="{{ $left }},{{ add $top $H }} {{ delimit $pts " " }} {{ add $left (mul $dx (sub $n 1)) }},{{ add $top $H }}"/>
+  <polyline class="line" points="{{ delimit $pts " " }}"/>
+  {{- range $i, $it := $items }}
+  <g class="pt"><title>{{ .tip }}: {{ .total }} tools ({{ if gt .value 0 }}+{{ end }}{{ .value }} that month)</title>
+    <rect class="hit" x="{{ sub (add $left (mul $dx $i)) (div $dx 2) }}" y="0" width="{{ $dx }}" height="{{ add $H $top }}"/>
+    <circle class="dot" cx="{{ add $left (mul $dx $i) }}" cy="{{ sub (add $top $H) (div (mul $H .total) $top2) }}" r="4"/>
+  </g>
+  {{- end }}
+</svg>
