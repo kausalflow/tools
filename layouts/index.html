@@ -1,5 +1,7 @@
 {{ define "main" }}
 {{ $tools := where .Site.RegularPages "Type" "tools" }}
+{{- $ai := where (where site.RegularPages "Type" "tools") "Params.ai_kind" "in" (slice "mcp-server" "agent-skill" "plugin" "agent") -}}
+{{ $nMCP := len (where $ai "Params.ai_kind" "mcp-server") }}{{ $nSkill := len (where $ai "Params.ai_kind" "agent-skill") }}
 {{ $blurbs := dict
   "Analysis and Computations" "Compute, clean and visualise data"
   "Career" "Jobs, CVs and career advice"
@@ -14,9 +16,10 @@
   "Publishing and Sharing" "Write, format and publish" }}
 <section class="hero">
   <div class="wrap">
-    <span class="mono" style="color:var(--accent)">A community-curated directory &middot; {{ len $tools }} tools</span>
+    {{ with $ai }}<a class="announce" href="/ai-catalog/"><span class="chip chip-new">NEW</span><span>AI catalog: MCP servers and agent skills for research</span><span aria-hidden="true">&rarr;</span></a>{{ end }}
+    <span class="mono" style="color:var(--accent)">A community-curated directory &middot; {{ len ($tools | complement $ai) }} tools{{ with $ai }} &middot; {{ len . }} AI add-ons{{ end }}</span>
     <h1>Find the right tool for your research.</h1>
-    <p class="lead">Literature, writing, data and project tools, picked and described by researchers. Free to use, free to contribute.</p>
+    <p class="lead">Literature, writing, data and project tools, and now the MCP servers and skills that plug your AI assistant into them. Picked and described by researchers. Free to use, free to contribute.</p>
     <form class="searchbar" action="/tools/" method="get" role="search">
       <label class="sr-only" for="home-q">Search tools</label>
       <input id="home-q" type="search" name="q" placeholder="Try &ldquo;systematic review&rdquo;" autocomplete="off">
@@ -24,6 +27,7 @@
     </form>
     <div class="chip-row" aria-label="Popular searches">
       <span class="mono" style="align-self:center">Popular</span>
+      {{ with $ai }}<a class="chip chip-kind" href="/ai-catalog/">MCP servers</a>{{ end }}
       {{ range slice "literature review" "citation" "latex" "data analysis" "open science" "note-taking" }}
       <a class="chip" href="/tools/?q={{ . | urlquery }}">{{ . }}</a>
       {{ end }}
@@ -31,9 +35,36 @@
   </div>
 </section>
 
+{{ with $ai }}
+<section class="section ai-feature"><div class="wrap">
+  <div class="ai-band">
+    <div class="ai-band-text">
+      <span class="chip chip-new">NEW</span>
+      <h2>Give your AI assistant research superpowers</h2>
+      <p>The AI catalog lists MCP servers, agent skills and plugins that connect Claude, ChatGPT, Cursor and other assistants to arXiv, PubMed, Zotero, Jupyter and Overleaf, with install steps you can copy.</p>
+      <div class="ai-kinds">
+        {{ if $nMCP }}<a href="/ai-catalog/?kind=MCP+server"><strong>{{ $nMCP }}</strong> MCP servers</a>{{ end }}
+        {{ if $nSkill }}<a href="/ai-catalog/?kind=Agent+skill"><strong>{{ $nSkill }}</strong> agent skill{{ if gt $nSkill 1 }}s{{ end }}</a>{{ end }}
+      </div>
+      <p class="tool-actions"><a class="btn btn-night" href="/ai-catalog/">Browse the AI catalog</a><a class="btn btn-ghost" href="/submit/">Suggest an MCP server or skill</a></p>
+    </div>
+  </div>
+  <div class="grid grid-3" style="margin-top:24px">
+    {{ range first 3 (.ByDate.Reverse) }}{{ partial "tool-card.html" . }}{{ end }}
+  </div>
+</div></section>
+{{ end }}
+
 <section class="section"><div class="wrap">
   <div class="section-head"><h2>Browse by what you are doing</h2><a href="/tools/">All tools &rarr;</a></div>
   <div class="grid grid-4">
+    {{ with $ai }}
+    <a class="tile tile-ai" href="/ai-catalog/">
+      <span class="mono-tile tint-1" aria-hidden="true">AI</span>
+      <span class="tile-title">AI catalog <span class="chip chip-new">NEW</span></span>
+      <span class="tile-sub">MCP servers and skills for your assistant &middot; {{ len . }}</span>
+    </a>
+    {{ end }}
     {{ range .Site.Taxonomies.categories.ByCount }}
     <a class="tile" href="{{ .Page.RelPermalink }}">
       <span class="mono-tile tint-{{ mod (len .Page.Title) 6 }}" aria-hidden="true">{{ substr .Page.Title 0 2 }}</span>
@@ -43,17 +74,6 @@
     {{ end }}
   </div>
 </div></section>
-
-{{- $ai := where (where site.RegularPages "Type" "tools") "Params.ai_kind" "in" (slice "mcp-server" "agent-skill" "plugin" "agent") -}}
-{{ with $ai }}
-<section class="section"><div class="wrap">
-  <div class="section-head"><h2>Give your AI assistant research superpowers</h2><a href="/ai-catalog/">AI catalog &rarr;</a></div>
-  <p class="lead" style="margin:-8px 0 20px">MCP servers and agent skills that connect Claude, ChatGPT and Cursor to papers, notebooks and your reference library.</p>
-  <div class="grid grid-3">
-    {{ range first 6 (.ByDate.Reverse) }}{{ partial "tool-card.html" . }}{{ end }}
-  </div>
-</div></section>
-{{ end }}
 
 <section class="section"><div class="wrap">
   <div class="section-head"><h2>Recently added</h2><a href="/tools/?sort=new">See all &rarr;</a></div>
