@@ -1,0 +1,4 @@
+{{/* Turn a map of label -> count into a slice of dict label value, largest first. */}}
+{{- $out := slice -}}
+{{- range $k, $v := . }}{{ $out = $out | append (dict "label" $k "value" (int $v) "count" (int $v)) }}{{ end -}}
+{{- return sort $out "count" "desc" -}}

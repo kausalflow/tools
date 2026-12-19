@@ -1,0 +1,174 @@
+{{ define "main" }}
+{{- $tools := where site.RegularPages "Type" "tools" -}}
+{{- $now := now -}}
+{{- $pr := site.Data.prstats | default dict -}}
+{{- $checks := site.Data.linkcheck | default dict -}}
+
+{{- /* Tools added per month, from each entry's date */ -}}
+{{- $perMonth := newScratch -}}
+{{- range $tools }}{{ $perMonth.Add (.Date.Format "2006-01") 1 }}{{ end -}}
+{{- $first := (index $tools.ByDate 0).Date -}}
+{{- $months := slice -}}
+{{- range $y := seq $first.Year $now.Year }}{{ range $m := seq 1 12 }}
+  {{- $key := printf "%d-%02d" $y $m -}}
+  {{- if and (ge $key ($first.Format "2006-01")) (le $key ($now.Format "2006-01")) }}{{ $months = $months | append $key }}{{ end -}}
+{{ end }}{{ end -}}
+{{- $growth := slice }}{{ $total := 0 -}}
+{{- range $months }}{{ $v := $perMonth.Get . | default 0 }}{{ $total = add $total $v }}{{ $growth = $growth | append (dict "label" . "tip" (time.Format "January 2006" (printf "%s-01" .)) "value" $v "total" $total) }}{{ end -}}
+{{- $last12 := last 12 $growth -}}
+{{- $recent := slice }}{{ range $last12 }}{{ $recent = $recent | append (dict "label" (time.Format "Jan" (printf "%s-01" .label)) "tip" .tip "value" .value) }}{{ end -}}
+{{- $added30 := 0 }}{{ range $tools }}{{ if ge .Date ($now.AddDate 0 0 -30) }}{{ $added30 = add $added30 1 }}{{ end }}{{ end -}}
+
+{{- /* Counts by front matter field */ -}}
+{{- $by := newScratch -}}
+{{- $missing := dict "pricing" 0 "features" 0 "body" 0 "summary" 0 -}}
+{{- $oss := 0 }}{{ $ai := 0 -}}
+{{- range $tools -}}
+  {{- range .Params.fields }}{{ $by.SetInMap "fields" . (add (index ($by.Get "fields" | default dict) . | default 0) 1) }}{{ end -}}
+  {{- range .Params.platforms }}{{ $by.SetInMap "platforms" . (add (index ($by.Get "platforms" | default dict) . | default 0) 1) }}{{ end -}}
+  {{- with .Params.pricing }}{{ $by.SetInMap "pricing" . (add (index ($by.Get "pricing" | default dict) . | default 0) 1) }}{{ else }}{{ $missing = merge $missing (dict "pricing" (add $missing.pricing 1)) }}{{ end -}}
+  {{- with .Params.ai_kind }}{{ $ai = add $ai 1 }}{{ $by.SetInMap "ai" . (add (index ($by.Get "ai" | default dict) . | default 0) 1) }}{{ end -}}
+  {{- if .Params.open_source }}{{ $oss = add $oss 1 }}{{ end -}}
+  {{- $feat := 0 }}{{ range .Params.features }}{{ if . }}{{ $feat = add $feat 1 }}{{ end }}{{ end }}{{ if not $feat }}{{ $missing = merge $missing (dict "features" (add $missing.features 1)) }}{{ end -}}
+  {{- if not (trim .RawContent " \n\t") }}{{ $missing = merge $missing (dict "body" (add $missing.body 1)) }}{{ end -}}
+  {{- if not .Params.summary }}{{ $missing = merge $missing (dict "summary" (add $missing.summary 1)) }}{{ end -}}
+{{- end -}}
+{{- $unreachable := 0 }}{{ range $checks }}{{ if eq .status "unreachable" }}{{ $unreachable = add $unreachable 1 }}{{ end }}{{ end -}}
+
+<section class="page-head"><div class="wrap">
+  <h1>Growth and statistics</h1>
+  <p>How the directory has grown, what it covers, and how submissions move from pull request to listing. Tool numbers come from the site itself; pull request numbers were last read {{ with $pr.generated }}{{ time.Format "2 January 2006, 15:04 UTC" . }}{{ else }}never{{ end }}.</p>
+</div></section>
+
+<div class="wrap stats">
+  <div class="kpis">
+    <div class="kpi"><span class="kpi-num">{{ len $tools }}</span><span class="kpi-label">tools listed</span></div>
+    <div class="kpi"><span class="kpi-num">{{ $added30 }}</span><span class="kpi-label">added in the last 30 days</span></div>
+    {{ with $pr.totals }}
+    <div class="kpi"><span class="kpi-num">{{ .open }}</span><span class="kpi-label">pull requests to deal with</span></div>
+    <div class="kpi"><span class="kpi-num">{{ .merged }}</span><span class="kpi-label">pull requests merged</span></div>
+    {{ end }}
+    {{ with $pr.median_days_to_merge_90d }}<div class="kpi"><span class="kpi-num">{{ . }}<small> days</small></span><span class="kpi-label">median time to merge, last 90 days</span></div>{{ end }}
+  </div>
+
+  <section class="stats-block" aria-labelledby="h-growth">
+    <h2 id="h-growth">Growth of the directory</h2>
+    <p class="muted">Tools listed at the end of each month, by the date each entry was added. Hover a month for its count.</p>
+    <div class="stats-2 wide-first">
+      <div>
+    <h3>Tools listed</h3>
+    {{ partial "stats/growth.html" (dict "items" $growth "label" (printf "Line chart: tools listed grew from %d to %d" (index $growth 0).total $total)) }}
+      </div>
+      <div>
+    <h3>Added per month, last 12 months</h3>
+    {{ partial "stats/columns.html" (dict "items" $recent "label" "Column chart: tools added in each of the last 12 months") }}
+      </div>
+    </div>
+    <details class="table-view"><summary>Show as a table</summary>
+      <table><thead><tr><th>Month</th><th>Added</th><th>Total</th></tr></thead><tbody>
+      {{ range sort $growth "label" "desc" }}{{ if .value }}<tr><td>{{ .tip }}</td><td>{{ .value }}</td><td>{{ .total }}</td></tr>{{ end }}{{ end }}
+      </tbody></table>
+    </details>
+  </section>
+
+  <section class="stats-block" aria-labelledby="h-prs">
+    <h2 id="h-prs">Pull requests</h2>
+    {{ with $pr.totals }}
+    <p class="muted">Most new tools arrive as pull requests: the <a href="/submit/">submission form</a> opens one for each suggestion ({{ $pr.submissions.from_form }} so far), and people open others by hand ({{ $pr.submissions.from_people }}).</p>
+    <div class="stats-2">
+      <div>
+        <h3>All {{ .opened }} pull requests</h3>
+        {{ partial "stats/hbars.html" (dict "label" "Pull requests by outcome" "items" (slice
+          (dict "label" "Merged" "value" .merged)
+          (dict "label" "Closed without merging" "value" .closed_unmerged)
+          (dict "label" "Open" "value" .open))) }}
+        {{ with $pr.merge_rate }}<p class="muted">{{ math.Round (mul . 100) }}% of decided pull requests were merged. Median time from opening to merge: {{ $pr.median_days_to_merge }} days overall.</p>{{ end }}
+      </div>
+      <div>
+        <h3>{{ .open }} still to deal with</h3>
+        {{ with $pr.open_status }}
+        {{ partial "stats/hbars.html" (dict "label" "Open pull requests by state" "items" (slice
+          (dict "label" "Ready to merge" "value" .ready "href" (printf "https://github.com/%s/pulls?q=is%%3Apr+is%%3Aopen+label%%3Aready" site.Params.github))
+          (dict "label" "Waiting for the submitter" "value" .needs_info "href" (printf "https://github.com/%s/pulls?q=is%%3Apr+is%%3Aopen+label%%3Aneeds-info" site.Params.github))
+          (dict "label" "Draft" "value" .draft "href" (printf "https://github.com/%s/pulls?q=is%%3Apr+is%%3Aopen+draft%%3Atrue" site.Params.github))
+          (dict "label" "Not triaged" "value" .other))) }}
+        {{ end }}
+        {{ with $pr.open_age }}
+        <h3>How long they have waited</h3>
+        {{ partial "stats/hbars.html" (dict "label" "Open pull requests by age" "items" (slice
+          (dict "label" "Under a week" "value" .under_7_days)
+          (dict "label" "1 to 4 weeks" "value" (index . "7_to_30_days"))
+          (dict "label" "Over 30 days" "value" .over_30_days))) }}
+        {{ end }}
+        {{ with $pr.oldest_open }}<p class="muted">Oldest: <a href="{{ .url }}">#{{ .number }} {{ .title }}</a>, open {{ .age_days }} days.</p>{{ end }}
+      </div>
+    </div>
+    {{ $byMonth := dict }}{{ range $pr.monthly }}{{ $byMonth = merge $byMonth (dict .month .) }}{{ end }}
+    {{ $monthly := slice }}{{ if $pr.monthly }}{{ range last 12 $months }}{{ $monthly = $monthly | append (merge (dict "month" . "opened" 0 "merged" 0 "closed" 0) (index $byMonth . | default dict)) }}{{ end }}{{ end }}
+    {{ if $monthly }}
+    <div class="stats-2">
+      <div>
+        <h3>Opened per month</h3>
+        {{ $o := slice }}{{ range $monthly }}{{ $o = $o | append (dict "label" (time.Format "Jan" (printf "%s-01" .month)) "tip" (time.Format "January 2006" (printf "%s-01" .month)) "value" .opened) }}{{ end }}
+        {{ partial "stats/columns.html" (dict "items" $o "label" "Column chart: pull requests opened per month") }}
+      </div>
+      <div>
+        <h3>Merged per month</h3>
+        {{ $m := slice }}{{ range $monthly }}{{ $m = $m | append (dict "label" (time.Format "Jan" (printf "%s-01" .month)) "tip" (time.Format "January 2006" (printf "%s-01" .month)) "value" .merged) }}{{ end }}
+        {{ partial "stats/columns.html" (dict "items" $m "label" "Column chart: pull requests merged per month") }}
+      </div>
+    </div>
+    <details class="table-view"><summary>Show as a table</summary>
+      <table><thead><tr><th>Month</th><th>Opened</th><th>Merged</th><th>Closed without merging</th></tr></thead><tbody>
+      {{ range sort ($pr.monthly | default slice) "month" "desc" }}<tr><td>{{ time.Format "January 2006" (printf "%s-01" .month) }}</td><td>{{ .opened }}</td><td>{{ .merged }}</td><td>{{ .closed }}</td></tr>{{ end }}
+      </tbody></table>
+    </details>
+    {{ end }}
+    {{ else }}
+    <p class="muted">Pull request numbers appear after the next site build.</p>
+    {{ end }}
+  </section>
+
+  <section class="stats-block" aria-labelledby="h-cover">
+    <h2 id="h-cover">What the directory covers</h2>
+    <div class="stats-2">
+      <div>
+        <h3>Categories</h3>
+        {{ $cats := slice }}{{ range first 12 site.Taxonomies.categories.ByCount }}{{ $cats = $cats | append (dict "label" .Page.Title "value" .Count "href" .Page.RelPermalink) }}{{ end }}
+        {{ partial "stats/hbars.html" (dict "label" "Tools by category" "items" $cats) }}
+      </div>
+      <div>
+        <h3>Fields</h3>
+        {{ partial "stats/hbars.html" (dict "label" "Tools by field" "items" (first 12 (partial "stats/sorted.html" ($by.Get "fields")))) }}
+      </div>
+      <div>
+        <h3>Pricing</h3>
+        {{ partial "stats/hbars.html" (dict "label" "Tools by pricing" "items" (partial "stats/sorted.html" ($by.Get "pricing"))) }}
+        <p class="muted">{{ $oss }} of {{ len $tools }} tools are open source.</p>
+      </div>
+      <div>
+        <h3>Platforms</h3>
+        {{ partial "stats/hbars.html" (dict "label" "Tools by platform" "items" (first 8 (partial "stats/sorted.html" ($by.Get "platforms")))) }}
+      </div>
+      {{ with $by.Get "ai" }}
+      <div>
+        <h3><a href="/ai-catalog/">AI catalog</a></h3>
+        {{ $items := slice }}{{ range partial "stats/sorted.html" . }}{{ $items = $items | append (dict "label" (printf "%ss" (partial "kind-label.html" .label)) "value" .value) }}{{ end }}
+        {{ partial "stats/hbars.html" (dict "label" "AI catalog entries by type" "items" $items) }}
+      </div>
+      {{ end }}
+      <div>
+        <h3>Entries that need work</h3>
+        {{ partial "stats/hbars.html" (dict "label" "Entries missing information" "items" (slice
+          (dict "label" "No description beyond the summary" "value" $missing.body)
+          (dict "label" "No features listed" "value" $missing.features)
+          (dict "label" "No pricing" "value" $missing.pricing)
+          (dict "label" "No summary" "value" $missing.summary)
+          (dict "label" "Website not responding" "value" $unreachable))) }}
+        <p class="muted">Know one of these tools? <a href="https://github.com/{{ site.Params.github }}/tree/master/content/tools">Edit its entry on GitHub</a>.</p>
+      </div>
+    </div>
+  </section>
+  <p class="muted">The numbers behind this page: <a href="/tools.json">tools.json</a>{{ if $pr.totals }}, <a href="/prstats.json">prstats.json</a>{{ end }}.</p>
+</div>
+{{ end }}

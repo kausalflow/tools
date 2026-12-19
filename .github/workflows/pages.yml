@@ -8,6 +8,7 @@ on:
     branches: [master]
   schedule:
     - cron: "17 4 * * 1" # Mondays: re-check every tool's link (scripts/linkcheck)
+    - cron: "41 5 * * 0,2-6" # other days: rebuild so /stats/ shows current pull request numbers
   workflow_dispatch:
     inputs:
       check_links:
@@ -18,6 +19,7 @@ on:
 permissions:
   contents: read
   pages: write
+  pull-requests: read
   id-token: write
 
 concurrency:
@@ -39,16 +41,26 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v5
       - name: Link status
-        # Scheduled and manual runs check every link; pushes reuse the published results.
+        # The Monday run and manual runs check every link; pushes, daily runs and runs with check_links off reuse the published results.
         run: |
           mkdir -p data
-          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.check_links }}" = "false" ]; then
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.check_links }}" = "false" ] || [ "${{ github.event.schedule }}" = "41 5 * * 0,2-6" ]; then
             curl -fsS https://tools.kausalflow.com/linkcheck.json -o data/linkcheck.json || echo '{}' > data/linkcheck.json
           else
             pip install -q -r scripts/triage/requirements.txt
             python scripts/linkcheck/linkcheck.py --previous https://tools.kausalflow.com/linkcheck.json
           fi
           mkdir -p static && cp data/linkcheck.json static/linkcheck.json
+      - name: Pull request numbers
+        # For /stats/. If GitHub cannot be read, keep the last published numbers.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q -r scripts/triage/requirements.txt
+          python scripts/stats/prstats.py --repo "${{ github.repository }}" \
+            || curl -fsS https://tools.kausalflow.com/prstats.json -o data/prstats.json \
+            || echo '{}' > data/prstats.json
+          cp data/prstats.json static/prstats.json
       - name: Build
         # baseURL comes from config.yaml so URLs stay https:// (Pages can report http://).
         run: hugo --gc --minify

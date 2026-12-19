@@ -1,0 +1,21 @@
+{{/* Column chart as SVG. Context: dict "items" (slice of dict label tip value) "label" (aria label). */}}
+{{- $items := .items -}}
+{{- $n := len $items -}}
+{{- $max := 1 -}}
+{{- range $items }}{{ if gt .value $max }}{{ $max = .value }}{{ end }}{{ end -}}
+{{- $W := 480.0 }}{{ $H := 150.0 }}{{ $top := 18.0 }}{{ $bottom := 24.0 -}}
+{{- $slot := div $W $n }}{{ $bw := math.Min 36.0 (mul $slot 0.6) -}}
+<svg class="chart" viewBox="0 0 {{ $W }} {{ add $H (add $top $bottom) }}" role="img" aria-label="{{ .label }}">
+  <line class="axis" x1="0" x2="{{ $W }}" y1="{{ add $top $H }}" y2="{{ add $top $H }}"/>
+  {{- range $i, $it := $items }}
+  {{- $h := div (mul $H .value) $max }}
+  {{- $x := add (mul $slot $i) (div (sub $slot $bw) 2) }}
+  <g class="col">
+    <title>{{ .tip | default .label }}: {{ .value }}</title>
+    <rect class="hit" x="{{ mul $slot $i }}" y="0" width="{{ $slot }}" height="{{ add $H (add $top $bottom) }}"/>
+    {{ if gt .value 0 }}<path class="bar" d="M{{ $x }},{{ add $top $H }} V{{ add (sub (add $top $H) $h) (math.Min 4 $h) }} q0,-{{ math.Min 4 $h }} {{ math.Min 4 $h }},-{{ math.Min 4 $h }} H{{ sub (add $x $bw) (math.Min 4 $h) }} q{{ math.Min 4 $h }},0 {{ math.Min 4 $h }},{{ math.Min 4 $h }} V{{ add $top $H }} Z"/>{{ end }}
+    <text class="val" x="{{ add $x (div $bw 2) }}" y="{{ sub (sub (add $top $H) $h) 5 }}" text-anchor="middle">{{ .value }}</text>
+    <text class="tick" x="{{ add $x (div $bw 2) }}" y="{{ add (add $top $H) 17 }}" text-anchor="middle">{{ .label }}</text>
+  </g>
+  {{- end }}
+</svg>

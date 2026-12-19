@@ -1,0 +1,12 @@
+{{/* Horizontal bar list. Context: dict "items" (slice of dict label value [href]) "label" (aria label). */}}
+{{- $max := 1 -}}
+{{- range .items }}{{ if gt .value $max }}{{ $max = .value }}{{ end }}{{ end -}}
+<ul class="hbars" aria-label="{{ .label }}">
+  {{- range .items }}
+  <li title="{{ .label }}: {{ .value }}">
+    <span class="hb-label">{{ with .href }}<a href="{{ . }}">{{ end }}{{ .label }}{{ with .href }}</a>{{ end }}</span>
+    <span class="hb-track" aria-hidden="true"><span class="hb-fill" style="width:{{ div (mul 100.0 .value) $max | math.Round }}%"></span></span>
+    <span class="hb-val">{{ .value }}</span>
+  </li>
+  {{- end }}
+</ul>
