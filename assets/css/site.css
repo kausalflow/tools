@@ -331,3 +331,13 @@ a.chip:hover { border-color: var(--accent); text-decoration: none; }
 .btn-ghost:hover { border-color: var(--night-accent); }
 .tile-ai { border-color: var(--t1-ink); background: linear-gradient(135deg, var(--surface), var(--t1-bg)); }
 @media (max-width: 720px) { .ai-band { padding: 28px 24px; } }
+
+/* submission form: what is being suggested, and the AI catalog questions */
+.kind-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.kind-pick legend, .kind-pick > p { grid-column: 1 / -1; }
+.kind-option { align-items: flex-start; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.kind-option:has(input:checked) { border-color: var(--accent); background: var(--tint); }
+.kind-option input { margin-top: 3px; flex: none; }
+.ai-fields { border: 1px solid var(--t1-ink); border-radius: 12px; padding: 20px 24px 8px; margin: 8px 0 24px; background: var(--t1-bg); }
+.ai-fields[hidden] { display: none; }
+.mono-input { font-family: var(--font-mono); font-size: 14px; }

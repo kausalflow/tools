@@ -8,6 +8,18 @@ body:
       value: |
         Thanks for helping. We check the link, add a screenshot and open a review for you.
         Submissions are licensed CC BY-SA 4.0.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you suggesting?
+      description: MCP servers, agent skills and plugins are listed in the AI catalog.
+      options:
+        - Tool
+        - MCP server
+        - Agent skill
+        - Plugin
+        - Research agent
+      default: 0
   - type: input
     id: name
     attributes:
@@ -17,6 +29,7 @@ body:
     id: tool
     attributes:
       label: Tool name
+      description: The name of the tool, MCP server, skill or plugin.
     validations:
       required: true
   - type: input
@@ -63,3 +76,39 @@ body:
     attributes:
       label: Tags
       description: Comma separated, optional.
+  - type: markdown
+    attributes:
+      value: "**For MCP servers, skills and plugins only.** Skip the rest for ordinary tools."
+  - type: input
+    id: clients
+    attributes:
+      label: Works with
+      description: Comma separated, e.g. Claude, Claude Code, ChatGPT, Codex, Cursor, VS Code, Gemini CLI, Any MCP client.
+  - type: input
+    id: source
+    attributes:
+      label: Source code
+      placeholder: https://github.com/...
+  - type: textarea
+    id: install
+    attributes:
+      label: Install
+      description: The install command or MCP config, copied from the project's README.
+      render: text
+  - type: dropdown
+    id: runs
+    attributes:
+      label: Runs
+      options:
+        - On your computer
+        - Hosted, nothing to install
+        - Locally or hosted
+  - type: dropdown
+    id: auth
+    attributes:
+      label: Needs
+      options:
+        - No account or key
+        - Optional API key
+        - An API key
+        - An account with the service

@@ -2,6 +2,9 @@
 {{- $url := site.Params.submit_url | default "" -}}
 {{- $fn := ne $url "" -}}
 {{- $repo := site.Params.github | default "kausalflow/tools" -}}
+{{- $kinds := slice (dict "v" "tool" "l" "Tool" "h" "An app, website or service") (dict "v" "mcp-server" "l" "MCP server" "h" "Connects an AI assistant to a service or files") (dict "v" "agent-skill" "l" "Agent skill" "h" "Teaches an assistant a workflow") (dict "v" "plugin" "l" "Plugin" "h" "A bundle of skills, tools and settings") (dict "v" "agent" "l" "Research agent" "h" "Does research tasks on its own") -}}
+{{- $runs := slice (dict "v" "local" "l" "On your computer") (dict "v" "remote" "l" "Hosted, nothing to install") (dict "v" "both" "l" "Locally or hosted") -}}
+{{- $auth := slice (dict "v" "none" "l" "No account or key") (dict "v" "optional-key" "l" "Optional API key") (dict "v" "required-key" "l" "An API key") (dict "v" "account" "l" "An account with the service") -}}
 {{- if $fn -}}
 <form class="submit-form" id="fn-form" action="{{ $url }}" method="post">
   <input type="hidden" name="t" id="fn-t" value="">
@@ -10,13 +13,17 @@
   <input type="hidden" name="template" value="new-tool.yml">
   <input type="hidden" name="title" id="gh-title" value="New tool: ">
 {{- end }}
+  <fieldset class="field kind-pick"><legend class="label">What are you suggesting?</legend>
+    <p>MCP servers, agent skills and plugins are listed in the <a href="/ai-catalog/">AI catalog</a>.</p>
+    {{ range $i, $k := $kinds }}<label class="radio kind-option"><input type="radio" name="{{ if $fn }}tool-kind{{ else }}kind{{ end }}" value="{{ if $fn }}{{ $k.v }}{{ else }}{{ $k.l }}{{ end }}" data-kind="{{ $k.v }}"{{ if eq $i 0 }} checked{{ end }}> <span><strong>{{ $k.l }}</strong><br><span class="help">{{ $k.h }}</span></span></label>{{ end }}
+  </fieldset>
   <div class="field">
     <label class="label" for="f-by">Your name or handle</label>
     <p>Shown as the person who added the tool. Please avoid your real name if you prefer, it is public.</p>
     <input class="input" id="f-by" name="{{ if $fn }}submitted_by{{ else }}name{{ end }}" type="text" maxlength="120" autocomplete="nickname">
   </div>
   <div class="field">
-    <label class="label" for="f-name">Tool name</label>
+    <label class="label" for="f-name">Name</label>
     <input class="input" id="f-name" name="{{ if $fn }}tool-name{{ else }}tool{{ end }}" type="text" maxlength="120" required>
   </div>
   <div class="field">
@@ -38,6 +45,28 @@
     <textarea class="textarea" id="f-feat" name="{{ if $fn }}tool-features{{ else }}features{{ end }}" maxlength="3000" placeholder="- Exports to BibTeX&#10;- Works offline"></textarea>
   </div>
 
+  <div class="ai-fields" id="ai-fields">
+    <h3 class="label" style="font-size:20px;margin:8px 0 4px">For MCP servers, skills and plugins</h3>
+    <p class="help" style="margin-bottom:16px">These show on the entry page so people can install it. Skip this part for ordinary tools.</p>
+    <fieldset class="field"><legend class="label">Works with</legend>
+      {{ range $tax.clients }}<label class="checkbox"><input type="checkbox" data-group="clients" {{ if $fn }}name="tool-clients"{{ end }} value="{{ . }}"> {{ . }}</label>{{ end }}
+    </fieldset>
+    <div class="field">
+      <label class="label" for="f-src">Source code <span class="help">(repository URL)</span></label>
+      <input class="input" id="f-src" name="{{ if $fn }}tool-source{{ else }}source{{ end }}" type="url" placeholder="https://github.com/..." maxlength="500">
+    </div>
+    <div class="field">
+      <label class="label" for="f-install">Install <span class="help">(the command or MCP config from the README)</span></label>
+      <textarea class="textarea mono-input" id="f-install" name="{{ if $fn }}tool-install{{ else }}install{{ end }}" maxlength="4000" placeholder="claude mcp add my-server -- uvx my-mcp-server"></textarea>
+    </div>
+    <fieldset class="field"><legend class="label">Runs</legend>
+      {{ range $runs }}<label class="radio"><input type="radio" name="{{ if $fn }}tool-runs{{ else }}runs{{ end }}" value="{{ if $fn }}{{ .v }}{{ else }}{{ .l }}{{ end }}"> {{ .l }}</label>{{ end }}
+    </fieldset>
+    <fieldset class="field"><legend class="label">Needs</legend>
+      {{ range $auth }}<label class="radio"><input type="radio" name="{{ if $fn }}tool-auth{{ else }}auth{{ end }}" value="{{ if $fn }}{{ .v }}{{ else }}{{ .l }}{{ end }}"> {{ .l }}</label>{{ end }}
+    </fieldset>
+  </div>
+
   <fieldset class="field"><legend class="label">Categories</legend>
     {{ range $tax.categories }}<label class="checkbox"><input type="checkbox" data-group="categories" {{ if $fn }}name="tool-categories"{{ end }} value="{{ . }}"> {{ . }}</label>{{ end }}
   </fieldset>
@@ -55,8 +84,9 @@
     <input class="input" id="f-tags" name="{{ if $fn }}tool-tags-other{{ else }}tags-other{{ end }}" type="text" maxlength="300">
   </div>
 
+
   {{ if not $fn }}
-  {{ range slice "categories" "fields" "platforms" "tags" }}<input type="hidden" name="{{ . }}" id="gh-{{ . }}">{{ end }}
+  {{ range slice "categories" "fields" "platforms" "tags" "clients" }}<input type="hidden" name="{{ . }}" id="gh-{{ . }}">{{ end }}
   {{ end }}
   {{ if $fn }}<div class="sr-only" aria-hidden="true">
     <label>Leave this empty <input type="text" name="company" tabindex="-1" autocomplete="off"></label>
@@ -72,6 +102,24 @@
     <span class="help" style="align-self:center">By submitting you agree to the CC BY-SA 4.0 licence.</span>
   </div>
 </form>
+<script>
+  /* show the AI catalog questions only for MCP servers, skills, plugins and agents */
+  (function () {
+    var form = document.querySelector('.submit-form');
+    var box = document.getElementById('ai-fields');
+    if (!form || !box) return;
+    function sync() {
+      var picked = form.querySelector('.kind-pick input:checked');
+      var kind = picked ? picked.getAttribute('data-kind') : 'tool';
+      box.hidden = kind === 'tool';
+      if (box.hidden) box.querySelectorAll('input, textarea').forEach(function (el) {
+        if (el.type === 'checkbox' || el.type === 'radio') el.checked = false; else el.value = '';
+      });
+    }
+    form.addEventListener('change', function (e) { if (e.target.closest('.kind-pick')) sync(); });
+    sync();
+  })();
+</script>
 {{ if $fn }}
 <script>document.getElementById('fn-t').value = Date.now();</script>
 {{ else }}
@@ -81,7 +129,7 @@
     var f = document.getElementById('gh-form');
     if (!f) return;
     f.addEventListener('submit', function () {
-      ['categories', 'fields', 'platforms', 'tags'].forEach(function (g) {
+      ['categories', 'fields', 'platforms', 'tags', 'clients'].forEach(function (g) {
         var picked = Array.prototype.map.call(f.querySelectorAll('input[data-group="' + g + '"]:checked'), function (i) { return i.value; });
         if (g === 'tags') {
           var other = f.querySelector('[name="tags-other"]');
@@ -89,7 +137,9 @@
         }
         document.getElementById('gh-' + g).value = picked.join(', ');
       });
-      document.getElementById('gh-title').value = 'New tool: ' + (f.querySelector('[name="tool"]').value || '').trim();
+      var kind = f.querySelector('[name="kind"]:checked');
+      var noun = kind && kind.value !== 'Tool' ? kind.value : 'tool';
+      document.getElementById('gh-title').value = 'New ' + noun + ': ' + (f.querySelector('[name="tool"]').value || '').trim();
     });
   })();
 </script>

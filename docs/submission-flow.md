@@ -21,6 +21,7 @@ Setup: [anonymous-submissions.md](anonymous-submissions.md) (worker), [previews.
 | Same URL already listed | reject (duplicate) |
 | Similar slug already exists | warning, slug gets a suffix |
 | Categories, fields and platforms map to `scripts/triage/taxonomy.yaml` | unknown values dropped, defaults used, noted in the report |
+| MCP server, skill or plugin: type, "works with", source, install step | unknown AI apps dropped; no install step gives needs-info |
 | Relevance screen by Claude (optional, advisory) | reject if clearly not a fit, warning if unsure |
 
 It also downloads the submitted image or takes a 1280x800 screenshot of the page.
