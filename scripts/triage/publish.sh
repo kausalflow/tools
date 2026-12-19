@@ -39,6 +39,8 @@ for dir in "$out"/*/; do
 
   flags=()
   [ "$verdict" = "needs-info" ] && flags+=(--draft)
+  # clearly relevant entries are merged by validate.yml once CI passes; the rest wait for a maintainer
+  [ "$verdict" = "ready" ] && [ "$(jq -r '.auto_merge // false' "$dir/verdict.json")" = "true" ] && flags+=(--label auto-merge)
   body="$dir/pr-body.md"
   cp "$dir/report.md" "$body"
   [ -n "$issue" ] && printf '\n\nCloses #%s\n' "$issue" >> "$body"
@@ -48,6 +50,7 @@ for dir in "$out"/*/; do
   # PRs opened with the workflow token do not start other workflows, so ask for the preview explicitly
   prnum="${url##*/}"
   gh workflow run preview.yml --ref "$base" -f pr="$prnum" || echo "preview not started"
+  gh workflow run validate.yml --ref "$base" -f pr="$prnum" || echo "validation not started"
   if [ -n "$issue" ]; then
     gh issue edit "$issue" --add-label triage
     gh issue comment "$issue" --body "Triage result: **${verdict}**. Review: ${url} (a preview link is posted there in a few minutes)"

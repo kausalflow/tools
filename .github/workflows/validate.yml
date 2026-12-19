@@ -1,24 +1,134 @@
 name: Validate tool entries
 
+# CI for tool entries. Runs on pull requests, and by workflow_dispatch for the PRs the triage bot opens
+# (PRs opened with the workflow token start no workflows themselves; publish.sh dispatches this one).
+# A dispatched run also auto-merges the PR when the triage bot labelled it `auto-merge`
+# (relevance screen: yes, high confidence, no warnings) and every check below passes.
+
 on:
   pull_request:
     paths:
       - "content/tools/**"
       - "scripts/triage/**"
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number"
+        required: true
 
 permissions:
   contents: read
 
+concurrency:
+  group: validate-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+env:
+  PR: ${{ github.event.pull_request.number || inputs.pr }}
+
 jobs:
   validate:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    outputs:
+      sha: ${{ steps.head.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Check the input
+        if: github.event_name == 'workflow_dispatch'
+        run: '[[ "$PR" =~ ^[0-9]+$ ]] || { echo "pr must be a number"; exit 1; }'
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', inputs.pr) || '' }}
+
+      - name: Base and head
+        id: head
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            base="$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json baseRefName -q .baseRefName)"
+          else
+            base="${{ github.base_ref }}"
+          fi
+          git fetch -q origin "$base"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          # the PR head itself, not the merge commit pull_request events check out
+          echo "sha=${{ github.event.pull_request.head.sha || '' }}" >> "$GITHUB_OUTPUT"
+          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT" || true
+
+      - name: Mark pending on the PR
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/${{ steps.head.outputs.sha }}" -f state=pending \
+            -f context="validate (bot PR)" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install pyyaml
+
       - name: Validate added or changed entries
-        run: python scripts/triage/validate_entries.py --changed "origin/${{ github.base_ref }}"
+        run: python scripts/triage/validate_entries.py --changed "origin/${{ steps.head.outputs.base }}"
+
+      - uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "0.135.0"
+          extended: true
+
+      - name: Build the site
+        run: hugo --gc --minify --quiet
+
+      - name: Report the result on the PR
+        if: always() && github.event_name == 'workflow_dispatch' && steps.head.outputs.sha != ''
+        run: |
+          state=success; [ "${{ job.status }}" = success ] || state=failure
+          gh api "repos/$GITHUB_REPOSITORY/statuses/${{ steps.head.outputs.sha }}" -f state="$state" \
+            -f context="validate (bot PR)" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+
+  auto-merge:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ needs.validate.outputs.sha }}
+    steps:
+      - name: Check the PR qualifies
+        id: check
+        run: |
+          pr="$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
+            --json state,isDraft,isCrossRepository,author,labels,headRefOid,headRefName,files,commits)"
+          why=""
+          [ "$(jq -r .state <<<"$pr")" = OPEN ] || why="not open"
+          [ "$(jq -r .isDraft <<<"$pr")" = false ] || why="draft"
+          [ "$(jq -r .isCrossRepository <<<"$pr")" = false ] || why="from a fork"
+          jq -e '[.labels[].name] | index("auto-merge") and index("ready")' <<<"$pr" >/dev/null || why="not labelled auto-merge and ready"
+          [ "$(jq -r .author.login <<<"$pr")" = "app/github-actions" ] || why="not opened by the triage bot"
+          [[ "$(jq -r .headRefName <<<"$pr")" == submission/* ]] || why="not a submission branch"
+          [ "$(jq -r .headRefOid <<<"$pr")" = "$SHA" ] || why="the PR changed after CI ran"
+          # only the bot's own commit, adding one entry and its images
+          jq -e '[.commits[].authors[].login] | all(. == "github-actions[bot]")' <<<"$pr" >/dev/null || why="has commits by someone else"
+          jq -e '[.files[] | select(.deletions > 0)] | length == 0' <<<"$pr" >/dev/null || why="deletes or edits lines"
+          jq -e '[.files[].path | select(test("^content/tools/[a-z0-9-]+\\.md$"))] | length == 1' <<<"$pr" >/dev/null || why="does not add exactly one entry"
+          jq -e '[.files[].path | select(test("^(content/tools/[a-z0-9-]+\\.md|static/images/tools/[a-z0-9-]+/[a-z0-9-]+\\.png)$") | not)] | length == 0' <<<"$pr" >/dev/null || why="touches other files"
+          if [ -n "$why" ]; then echo "Not auto-merging: $why"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Merge
+        if: steps.check.outputs.go == 'true'
+        run: |
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Auto-merging: the relevance screen marked this clearly relevant with high confidence, and CI passed ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)). Revert the merge commit to undo."
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$SHA"
+
+      - name: Publish the site
+        # a merge made with the workflow token starts no push workflows, so deploy explicitly
+        if: steps.check.outputs.go == 'true'
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref master -f check_links=false

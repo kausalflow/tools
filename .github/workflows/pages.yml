@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: "17 4 * * 1" # Mondays: re-check every tool's link (scripts/linkcheck)
   workflow_dispatch:
+    inputs:
+      check_links:
+        description: "Re-check every tool's link (slow); otherwise reuse the published results"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -37,7 +42,7 @@ jobs:
         # Scheduled and manual runs check every link; pushes reuse the published results.
         run: |
           mkdir -p data
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.check_links }}" = "false" ]; then
             curl -fsS https://tools.kausalflow.com/linkcheck.json -o data/linkcheck.json || echo '{}' > data/linkcheck.json
           else
             pip install -q -r scripts/triage/requirements.txt
