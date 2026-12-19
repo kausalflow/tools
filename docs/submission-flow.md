@@ -6,8 +6,28 @@ visitor -> /submit/ form -> submit worker (workers/submit) -> GitHub issue label
         -> triage-issue.yml: scripts/triage/triage.py (checks, screenshot, relevance screen)
         -> PR "Add <tool>" (label ready, or draft + needs-info), with a preview link
            or: the issue is closed with the reason
-        -> maintainer reviews -> merge -> pages.yml publishes
+        -> validate.yml (CI: entry schema + Hugo build), dispatched by publish.sh
+        -> labelled auto-merge and CI passes: validate.yml merges it and starts pages.yml
+           otherwise: maintainer reviews -> merge -> pages.yml publishes
 ```
+
+## Auto-merge
+
+The triage bot still opens a PR for every submission and CI still runs on it. A PR is merged without a
+maintainer only when all of these hold:
+
+- verdict `ready`, no problems or warnings in the report;
+- the relevance screen says `yes` with `high` confidence and raised no flags;
+- it is not an AI catalog entry with install commands (a person checks those);
+- CI passes, and the PR is still exactly the bot's one commit adding one `content/tools/*.md` and its images.
+
+Such PRs get the `auto-merge` label, and the report says why a PR was or was not marked. To undo one,
+revert its merge commit. To stop auto-merging, remove the label from a PR, or drop the `auto-merge`
+flag in `scripts/triage/publish.sh`.
+
+**Backlog.** Run the "Re-screen open submission PRs" workflow (Actions tab) on PRs triaged before this
+existed. It defaults to a dry run that only lists what it would do in the job summary; run it again with
+`dry_run` off to label them: clear ones get `auto-merge` and CI, the rest get `screened` and wait for you.
 
 Setup: [anonymous-submissions.md](anonymous-submissions.md) (worker), [previews.md](previews.md) (PR previews),
 [hosting-github-pages.md](hosting-github-pages.md) (site).
@@ -22,16 +42,16 @@ Setup: [anonymous-submissions.md](anonymous-submissions.md) (worker), [previews.
 | Similar slug already exists | warning, slug gets a suffix |
 | Categories, fields and platforms map to `scripts/triage/taxonomy.yaml` | unknown values dropped, defaults used, noted in the report |
 | MCP server, skill or plugin: type, "works with", source, install step | unknown AI apps dropped; no install step gives needs-info |
-| Relevance screen by Claude (optional, advisory) | reject if clearly not a fit, warning if unsure |
+| Relevance screen by Claude (optional) | reject if clearly not a fit, warning if unsure; `yes` with high confidence allows auto-merge |
 
 It also downloads the submitted image or takes a 1280x800 screenshot of the page.
 Each PR body is the report, so the review is one page.
 
-Pull requests that change `content/tools/` are validated by `validate.yml` against the same taxonomy.
+Pull requests that change `content/tools/` are validated by `validate.yml` against the same taxonomy, and the site is built. Bot PRs show the result as the `validate (bot PR)` status.
 
 ## One-time setup
 
-1. Repo **Settings > Actions > General**: allow GitHub Actions to create pull requests.
+1. Repo **Settings > Actions > General**: allow GitHub Actions to create pull requests. Auto-merge also needs no branch rule on `master` that requires an approving review.
 2. Optional repo secret `ANTHROPIC_API_KEY` (and variable `ANTHROPIC_WORKSPACE_ID` if the key is not workspace scoped) for the relevance screen. Without it the screen is skipped.
 3. Worker and previews: see the two documents linked above.
 

@@ -42,7 +42,7 @@ jobs:
 
       - name: Ensure labels exist
         run: |
-          for l in "triage:5319e7" "ready:0e8a16" "needs-info:fbca04" "triage-reject:b60205" "submission:1d76db"; do
+          for l in "triage:5319e7" "ready:0e8a16" "needs-info:fbca04" "triage-reject:b60205" "submission:1d76db" "auto-merge:0e8a16"; do
             gh label create "${l%%:*}" --color "${l##*:}" --force >/dev/null
           done
 
