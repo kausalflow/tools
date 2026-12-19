@@ -75,6 +75,26 @@ tags:
   - Visualization
   - Writing
 
+# What an entry is (`ai_kind`). Entries without it are tools. The others are listed in the AI catalog (/ai-catalog/).
+kinds:
+  - tool
+  - mcp-server
+  - agent-skill
+  - plugin
+  - agent
+
+# AI apps an MCP server, skill, plugin or agent works with (`clients`).
+clients:
+  - Claude
+  - Claude Code
+  - ChatGPT
+  - Codex
+  - Cursor
+  - VS Code
+  - Gemini CLI
+  - Any MCP client
+  - Any skills host
+
 # Old or sloppy spellings mapped to the canonical value (case-insensitive).
 synonyms:
   categories:
@@ -120,6 +140,14 @@ synonyms:
     "browser extension": Chrome
     physical: Any
     book: Any
+  clients:
+    claude desktop: Claude
+    claude.ai: Claude
+    vscode: VS Code
+    copilot: VS Code
+    "github copilot": VS Code
+    openai codex: Codex
+    gemini: Gemini CLI
   tags:
     publications: Publication
     "references management": Reference Management

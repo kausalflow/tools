@@ -22,7 +22,15 @@
   "open_source" .Params.open_source
   "alternatives_to" (.Params.alternatives_to | default slice)
   "image" $image
+  "kind" (.Params.ai_kind | default "tool")
 -}}
+{{- $p := . -}}
+{{- if and .Params.ai_kind (ne .Params.ai_kind "tool") }}{{ $item = merge $item (dict
+  "clients" ($p.Params.clients | default slice)
+  "runs" ($p.Params.runs | default "")
+  "auth" ($p.Params.auth | default "")
+  "source" ($p.Params.source | default "")
+  "install" ($p.Params.install | default slice)) }}{{ end -}}
 {{- with index $checks .File.ContentBaseName }}{{ $item = merge $item (dict "status" .status "last_checked" .checked) }}{{ end -}}
 {{- $items = $items | append $item -}}
 {{- end -}}

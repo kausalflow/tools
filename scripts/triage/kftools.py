@@ -11,6 +11,8 @@ TOOLS_DIR = ROOT / "content" / "tools"
 TAXONOMY = yaml.safe_load((Path(__file__).parent / "taxonomy.yaml").read_text())
 
 PRICING = ("free", "freemium", "paid")
+RUNS = ("local", "remote", "both")
+AUTH = ("none", "optional-key", "required-key", "account")
 REQUIRED = ["title", "summary", "links", "categories", "fields", "platforms", "date"]
 
 
@@ -106,7 +108,32 @@ def validate_entry(fm, strict=True):
     alts = fm.get("alternatives_to")
     if alts is not None and not (isinstance(alts, list) and all(isinstance(a, str) and a.strip() for a in alts)):
         problems.append("alternatives_to must be a list of tool names")
+    problems += validate_ai_fields(fm)
     for img in fm.get("images") or []:
         if not isinstance(img, dict) or not img.get("path"):
             problems.append("images must be a list of {path: file name}")
+    return problems
+
+
+def validate_ai_fields(fm):
+    """Fields of AI catalog entries: ai_kind, clients, runs, auth, source and install."""
+    problems = []
+    kind = fm.get("ai_kind")
+    if kind is not None and kind not in TAXONOMY["kinds"]:
+        problems.append(f"ai_kind must be one of {', '.join(TAXONOMY['kinds'])}")
+    for v in fm.get("clients") or []:
+        if canonical("clients", v) != v:
+            problems.append(f"client not in the allowed list: {v}")
+    if fm.get("runs") is not None and fm["runs"] not in RUNS:
+        problems.append(f"runs must be one of {', '.join(RUNS)}")
+    if fm.get("auth") is not None and fm["auth"] not in AUTH:
+        problems.append(f"auth must be one of {', '.join(AUTH)}")
+    src = fm.get("source")
+    if src is not None and urlparse(str(src)).scheme not in ("http", "https"):
+        problems.append(f"source is not an http(s) URL: {src}")
+    for step in fm.get("install") or []:
+        if not isinstance(step, dict) or not step.get("client") or not step.get("code"):
+            problems.append("install must be a list of {client, code} (lang optional)")
+    if kind not in (None, "tool") and not fm.get("install"):
+        problems.append(f"a {kind} entry needs at least one install step")
     return problems

@@ -44,10 +44,21 @@
   </div>
 </div></section>
 
+{{- $ai := where (where site.RegularPages "Type" "tools") "Params.ai_kind" "in" (slice "mcp-server" "agent-skill" "plugin" "agent") -}}
+{{ with $ai }}
+<section class="section"><div class="wrap">
+  <div class="section-head"><h2>Give your AI assistant research superpowers</h2><a href="/ai-catalog/">AI catalog &rarr;</a></div>
+  <p class="lead" style="margin:-8px 0 20px">MCP servers and agent skills that connect Claude, ChatGPT and Cursor to papers, notebooks and your reference library.</p>
+  <div class="grid grid-3">
+    {{ range first 6 (.ByDate.Reverse) }}{{ partial "tool-card.html" . }}{{ end }}
+  </div>
+</div></section>
+{{ end }}
+
 <section class="section"><div class="wrap">
   <div class="section-head"><h2>Recently added</h2><a href="/tools/?sort=new">See all &rarr;</a></div>
   <div class="grid grid-3">
-    {{ range first 6 ($tools.ByDate.Reverse) }}{{ partial "tool-card.html" . }}{{ end }}
+    {{ range first 6 (($tools | complement $ai).ByDate.Reverse) }}{{ partial "tool-card.html" . }}{{ end }}
   </div>
 </div></section>
 

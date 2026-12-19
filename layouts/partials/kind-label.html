@@ -1,0 +1,3 @@
+{{- /* Display name of an entry's kind; "" for plain tools. Usage: partial "kind-label.html" .Params.ai_kind */ -}}
+{{- $labels := dict "mcp-server" "MCP server" "agent-skill" "Agent skill" "plugin" "Plugin" "agent" "Research agent" -}}
+{{- return (index $labels (. | default "tool") | default "") -}}

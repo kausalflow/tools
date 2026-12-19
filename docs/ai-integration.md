@@ -17,7 +17,7 @@ How AI assistants read and use the directory. Everything is generated from the t
 dependencies. It reads `/tools.json` from the live site (cached for ten minutes), so a new tool shows up
 there once the site has deployed. Tools:
 
-- `search(query, category?, field?, platform?, tag?, pricing?, open_source?, limit?)` returns
+- `search(query, category?, field?, platform?, tag?, pricing?, open_source?, kind?, client?, limit?)` returns
   `{results: [{id, title, url, summary, pricing, open_source, platforms, status}]}`. With the Workers AI
   binding (`[ai]` in `wrangler.toml`) it also ranks by meaning: tool vectors (`@cf/baai/bge-small-en-v1.5`)
   are computed on first use and kept while the isolate lives; only the query is embedded per call. If
@@ -25,7 +25,7 @@ there once the site has deployed. Tools:
 - `alternatives(to, pricing?, open_source?, platform?, limit?)` returns tools whose `alternatives_to`
   names the product, open source and free first, plus the `/alternatives/<name>/` page.
 - `fetch(id)` returns `{id, title, url, text, metadata}`. `id` is the page slug; a page URL works too.
-- `list_filters()` returns the categories, fields, platforms, tags, price models and replaced products with counts.
+- `list_filters()` returns the categories, fields, platforms, tags, price models, kinds, AI clients and replaced products with counts.
 
 `search` and `alternatives` also return `structuredContent` and point (`_meta.ui.resourceUri`, plus
 `openai/outputTemplate` for ChatGPT) at `ui://kausalflow-tools/results.html`, an [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps)

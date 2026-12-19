@@ -5,7 +5,8 @@
       <span>KausalFlow Tools</span>
     </a>
     <nav class="nav" id="site-nav" aria-label="Main">
-      <a href="/tools/"{{ if hasPrefix .RelPermalink "/tools/" }} aria-current="page"{{ end }}>Directory</a>
+      <a href="/tools/"{{ if and (hasPrefix .RelPermalink "/tools/") (not .Params.ai_kind) }} aria-current="page"{{ end }}>Directory</a>
+      <a href="/ai-catalog/"{{ if or (hasPrefix .RelPermalink "/ai-catalog/") (and (hasPrefix .RelPermalink "/tools/") .Params.ai_kind) }} aria-current="page"{{ end }}>AI catalog</a>
       <a href="/collections/"{{ if hasPrefix .RelPermalink "/collections/" }} aria-current="page"{{ end }}>Collections</a>
       <a href="/submit/"{{ if hasPrefix .RelPermalink "/submit/" }} aria-current="page"{{ end }}>Submit a tool</a>
       <a href="/about/"{{ if hasPrefix .RelPermalink "/about/" }} aria-current="page"{{ end }}>About</a>
