@@ -11,11 +11,12 @@ categories:
   - Analysis and Computations
 tags:
   - Research Guide
-  - Data Research
+  - Data Analysis
+  - Systematic Review
 platforms:
   - Web
 fields:
-  - Medicine and Health Sciences
+  - Medicine
 links:
   - name: OpiCalc Research
     link: https://www.opicalc.com/research
