@@ -21,3 +21,17 @@ r = await onRequestPost({ request: mk(good), env: { ...env, TURNSTILE_SECRET: 's
 r = await worker.fetch(new Request('https://worker.example/', { method: 'GET' }), env); console.log('GET', r.status);
 r = await worker.fetch(new Request('https://worker.example/', { method: 'POST', body: (()=>{const f=new FormData();f.append('tool-name','x');return f})(), headers: { origin: 'https://evil.example' } }), env); console.log('bad origin', r.status);
 const n0 = calls.length; r = await onRequestPost({request: mk({...good, t: String(Date.now())}), env}); console.log('too fast', r.status, 'issues created:', calls.length - n0);
+
+// AI catalog fields
+calls.length = 0;
+globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => ({}) }; };
+const mcp = { ...good, 'tool-kind': 'mcp-server', 'tool-clients': ['Claude Code', 'Cursor'], 'tool-source': 'https://github.com/x/y', 'tool-install': 'npx -y @scope/server ~~~ x', 'tool-runs': 'local', 'tool-auth': 'bogus' };
+r = await onRequestPost({ request: mk(mcp), env });
+const ms = JSON.parse(calls[0].init.body);
+const mj = JSON.parse(ms.body.match(/<!-- kf-submission\n([\s\S]*?)\n-->/)[1]);
+console.log('ai', r.status, ms.title, '| kind', mj['tool-kind'], '| clients', mj['tool-clients'].join('+'), '| auth', JSON.stringify(mj['tool-auth']), '| install kept', mj['tool-install'] === 'npx -y @scope/server ~~~ x', '| fence safe', !/~~~ x/.test(ms.body.split('<!--')[0]));
+calls.length = 0;
+r = await onRequestPost({ request: mk({ ...good, 'tool-clients': ['Claude'], 'tool-install': 'x' }), env });
+const tj = JSON.parse(JSON.parse(calls[0].init.body).body.match(/<!-- kf-submission\n([\s\S]*?)\n-->/)[1]);
+console.log('plain tool drops ai fields', tj['tool-kind'], tj['tool-clients'].length, JSON.stringify(tj['tool-install']));
+r = await onRequestPost({ request: mk({ ...mcp, 'tool-source': 'ftp://x' }), env }); console.log('bad source', r.status);

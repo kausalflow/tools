@@ -6,6 +6,7 @@ const data = [
   { title: 'Overleaf', url: 'https://tools.example/tools/overleaf/', summary: 'Collaborative LaTeX editor in the browser.', features: ['Real-time collaboration'], links: [], categories: ['Writing'], tags: ['LaTeX', 'Collaboration'], fields: ['General and Interdisciplinary'], platforms: ['Web'], added: '2021-01-01', pricing: 'freemium', open_source: true, alternatives_to: [] },
   { title: 'Paperpile', url: 'https://tools.example/tools/paperpile/', summary: 'Reference manager for Google Docs.', features: [], links: [], categories: ['Literature Management'], tags: ['Reference Manager'], fields: [], platforms: ['Web'], added: '2019-01-01', pricing: 'paid', open_source: false, alternatives_to: ['EndNote'] },
   { title: 'OldRef', url: 'https://tools.example/tools/oldref/', summary: 'Reference manager that shut down.', features: [], links: [], categories: [], tags: [], fields: [], platforms: ['Web'], added: '2018-01-01', alternatives_to: ['EndNote'], status: 'unreachable', last_checked: '2026-10-19' },
+  { title: 'Arxiv MCP', url: 'https://tools.example/tools/arxiv-mcp/', summary: 'MCP server that lets assistants search arXiv.', features: [], links: [], categories: [], tags: [], fields: [], platforms: ['Linux'], added: '2026-12-19', pricing: 'free', open_source: true, alternatives_to: [], kind: 'mcp-server', clients: ['Claude Code'], source: 'https://github.example/arxiv-mcp', install: [{ client: 'Claude Code', lang: 'bash', code: 'claude mcp add arxiv -- uvx arxiv-mcp-server\n' }] },
 ];
 let fetched = 0;
 globalThis.fetch = async (url) => { fetched++; assert.equal(url, 'https://tools.example/tools.json'); return { ok: true, json: async () => data }; };
@@ -25,7 +26,7 @@ assert.equal(res.status, 202);
 
 r = await (await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' })).json();
 assert.deepEqual(r.result.tools.map((t) => t.name), ['search', 'fetch', 'alternatives', 'list_filters']);
-assert.deepEqual(Object.keys(r.result.tools[0].inputSchema.properties), ['query', 'category', 'tag', 'field', 'platform', 'pricing', 'open_source', 'limit']);
+assert.deepEqual(Object.keys(r.result.tools[0].inputSchema.properties), ['query', 'category', 'tag', 'field', 'platform', 'pricing', 'open_source', 'kind', 'client', 'limit']);
 
 let s = parsed(await call('search', { query: 'reference manager' }));
 assert.deepEqual(s.results.map((x) => x.id), ['paperpile', 'zotero', 'oldref'], 'unreachable tools go last');
@@ -72,6 +73,23 @@ const facets = parsed(await call('list_filters', {}));
 assert.deepEqual(facets.fields, [{ name: 'General and Interdisciplinary', count: 2 }]);
 assert.deepEqual(facets.alternatives_to[0], { name: 'EndNote', count: 3 });
 assert.deepEqual(facets.pricing.map((p) => p.name).sort(), ['free', 'freemium', 'paid', 'unknown']);
+assert.deepEqual(facets.kinds, [{ name: 'tool', count: 4 }, { name: 'mcp-server', count: 1 }]);
+assert.deepEqual(facets.clients, [{ name: 'Claude Code', count: 1 }]);
+
+// AI catalog: kind and client filters, install steps in fetch
+let k = parsed(await call('search', { query: '', kind: 'mcp-server' }));
+assert.deepEqual(k.results.map((x) => [x.id, x.kind]), [['arxiv-mcp', 'mcp-server']]);
+k = parsed(await call('search', { query: 'arxiv', client: 'claude code' }));
+assert.deepEqual(k.results.map((x) => x.id), ['arxiv-mcp']);
+k = parsed(await call('search', { query: 'arxiv', client: 'Cursor' }));
+assert.deepEqual(k.results, []);
+k = parsed(await call('search', { query: 'reference manager', kind: 'tool' }));
+assert.ok(k.results.length && k.results.every((x) => x.kind === 'tool'));
+f = parsed(await call('fetch', { id: 'arxiv-mcp' }));
+assert.match(f.text, /Type: mcp-server, works with Claude Code/);
+assert.match(f.text, /Claude Code:\n```bash\nclaude mcp add arxiv -- uvx arxiv-mcp-server\n```/);
+f = parsed(await call('fetch', { id: 'zotero' }));
+assert.doesNotMatch(f.text, /Type:|Install/);
 assert.equal(fetched, 1, 'tools.json is cached between calls');
 
 r = await (await post({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'nope' } })).json();

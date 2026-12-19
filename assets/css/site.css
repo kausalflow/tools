@@ -303,3 +303,41 @@ a.chip:hover { border-color: var(--accent); text-decoration: none; }
 .field select[multiple] { min-height: 160px; }
 .field.is-grouped { display: flex; gap: 12px; flex-wrap: wrap; }
 .button.is-link { background: var(--accent); }
+
+/* AI catalog: kind chip, install steps, catalog intro */
+.chip-kind { background: var(--t1-bg); border-color: transparent; color: var(--t1-ink); font-family: var(--font-mono); font-size: 11px; min-height: 22px; }
+.install { margin: 8px 0 32px; }
+.install-step { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin-bottom: 14px; overflow: hidden; }
+.install-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--line); }
+.install-step pre { margin: 0; padding: 14px 16px; overflow-x: auto; background: var(--bg); }
+.install-step code { font-family: var(--font-mono); font-size: 14px; white-space: pre; }
+.copy-btn { min-height: 30px; padding: 0 12px; font-size: 13px; }
+.install-note { color: var(--muted); font-size: 15px; }
+.kind-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 20px; }
+.kind-grid .tile { min-height: 0; }
+
+/* landing page: AI catalog announcement and feature band */
+.announce { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 15px; font-weight: 500; }
+.announce:hover { border-color: var(--accent); text-decoration: none; }
+.ai-band { background: var(--night); color: var(--night-ink); border-radius: 20px; padding: 48px; background-image: radial-gradient(circle at 90% 10%, rgba(79, 209, 197, 0.22), transparent 45%), radial-gradient(circle at 75% 100%, rgba(165, 168, 245, 0.18), transparent 50%); }
+.ai-band h2 { font-size: clamp(28px, 4vw, 44px); max-width: 720px; margin: 14px 0 0; color: var(--night-ink); }
+.ai-band p { color: #b8bfcc; font-size: 18px; max-width: 680px; margin: 12px 0 0; }
+.ai-kinds { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.ai-kinds a { color: var(--night-ink); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; padding: 10px 16px; font-size: 16px; }
+.ai-kinds a:hover { border-color: var(--night-accent); text-decoration: none; }
+.ai-kinds strong { color: var(--night-accent); font-family: var(--font-mono); margin-right: 4px; }
+.ai-band .tool-actions { margin-top: 28px; }
+.btn-ghost { background: transparent; color: var(--night-ink); border-color: rgba(255, 255, 255, 0.3); }
+.btn-ghost:hover { border-color: var(--night-accent); }
+.tile-ai { border-color: var(--t1-ink); background: linear-gradient(135deg, var(--surface), var(--t1-bg)); }
+@media (max-width: 720px) { .ai-band { padding: 28px 24px; } }
+
+/* submission form: what is being suggested, and the AI catalog questions */
+.kind-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.kind-pick legend, .kind-pick > p { grid-column: 1 / -1; }
+.kind-option { align-items: flex-start; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.kind-option:has(input:checked) { border-color: var(--accent); background: var(--tint); }
+.kind-option input { margin-top: 3px; flex: none; }
+.ai-fields { border: 1px solid var(--t1-ink); border-radius: 12px; padding: 20px 24px 8px; margin: 8px 0 24px; background: var(--t1-bg); }
+.ai-fields[hidden] { display: none; }
+.mono-input { font-family: var(--font-mono); font-size: 14px; }

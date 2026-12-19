@@ -30,6 +30,21 @@ python scripts/triage/validate_entries.py content/tools/<tool>.md
 
 Found a dead link or wrong price? An issue is fine too.
 
+### MCP servers, agent skills and plugins
+
+These go in the same folder and appear in the [AI catalog](https://tools.kausalflow.com/ai-catalog/). Start from the archetype with `hugo new --kind ai content/tools/<name>.md`, or copy an existing entry such as [`arxiv-mcp-server.md`](content/tools/arxiv-mcp-server.md). On top of the usual fields they have:
+
+| Field | Values |
+| --- | --- |
+| `ai_kind` | `mcp-server`, `agent-skill`, `plugin` or `agent` (entries without it are ordinary tools) |
+| `clients` | AI apps it works with, from `clients` in `taxonomy.yaml` (Claude, Claude Code, ChatGPT, Codex, Cursor, VS Code, ...) |
+| `runs` | `local`, `remote` or `both` |
+| `auth` | `none`, `optional-key`, `required-key` or `account` |
+| `source` | URL of the source code |
+| `install` | One or more `{client, lang, code}` steps, copied from the project's own README |
+
+Only list servers and skills whose source or documentation you can link, and copy install steps from the project rather than writing your own.
+
 ## Change the site
 
 - The site is built with [Hugo](https://gohugo.io/) (extended). Run `hugo server` to preview.

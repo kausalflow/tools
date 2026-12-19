@@ -4,6 +4,7 @@
 <div class="wrap" style="padding-top:28px">
   <nav class="crumbs" aria-label="Breadcrumb">
     <a href="/tools/">Directory</a><span aria-hidden="true">/</span>
+    {{ if partial "kind-label.html" .Params.ai_kind }}<a href="/ai-catalog/">AI catalog</a><span aria-hidden="true">/</span>{{ end }}
     {{ with .Params.categories }}<a href="/categories/{{ index . 0 | urlize }}/">{{ index . 0 }}</a><span aria-hidden="true">/</span>{{ end }}
     <span>{{ .Title }}</span>
   </nav>
@@ -46,6 +47,8 @@
       </section>
       {{ end }}
 
+      {{ partial "ai-install.html" . }}
+
       {{ with .Content }}<div class="prose">{{ . }}</div>{{ end }}
 
       {{ partial "giscus-comments.html" . }}
@@ -55,11 +58,15 @@
       <div class="panel">
         <span class="mono">At a glance</span>
         <dl class="facts" style="margin-top:12px">
+          {{ with partial "kind-label.html" .Params.ai_kind }}<div><dt>Type</dt><dd><a href="/ai-catalog/?kind={{ . | urlquery }}">{{ . }}</a></dd></div>{{ end }}
+          {{ with .Params.clients }}<div><dt>Works with</dt><dd>{{ delimit . ", " }}</dd></div>{{ end }}
+          {{ with .Params.runs }}<div><dt>Runs</dt><dd>{{ index (dict "local" "On your computer" "remote" "Hosted, nothing to install" "both" "Locally or hosted") . | default . }}</dd></div>{{ end }}
+          {{ with .Params.auth }}<div><dt>Needs</dt><dd>{{ index (dict "none" "No account or key" "optional-key" "Optional API key" "required-key" "An API key" "account" "An account with the service") . | default . }}</dd></div>{{ end }}
           {{ with .Params.fields }}<div><dt>Field</dt><dd>{{ delimit . ", " }}</dd></div>{{ end }}
           {{ with .Params.platforms }}<div><dt>Platform</dt><dd>{{ delimit . ", " }}</dd></div>{{ end }}
           {{ with .Params.categories }}<div><dt>Category</dt><dd>{{ range $i, $c := . }}{{ if $i }}, {{ end }}<a href="/categories/{{ $c | urlize }}/">{{ $c }}</a>{{ end }}</dd></div>{{ end }}
           {{ with .Params.pricing }}<div><dt>Price</dt><dd>{{ index (dict "free" "Free" "freemium" "Free plan, paid upgrades" "paid" "Paid") . | default . }}</dd></div>{{ end }}
-          {{ with .Params.open_source }}<div><dt>Source</dt><dd>Open source</dd></div>{{ end }}
+          {{ with .Params.open_source }}<div><dt>Source</dt><dd>{{ with $.Params.source }}<a href="{{ . }}" rel="noopener" target="_blank">Open source</a>{{ else }}Open source{{ end }}</dd></div>{{ end }}
           {{ range .Params.plans }}{{ if .name }}<div><dt>Plan</dt><dd>{{ .name }}</dd></div>{{ end }}{{ end }}
           {{ with .GetTerms "alternatives_to" }}<div><dt>Alternative to</dt><dd>{{ range $i, $t := . }}{{ if $i }}, {{ end }}<a href="{{ $t.RelPermalink }}">{{ $t.LinkTitle }}</a>{{ end }}</dd></div>{{ end }}
           {{ with .Params.author }}{{ if reflect.IsMap . }}{{ else }}<div><dt>Added by</dt><dd><a href="/author/{{ . | urlize }}/">{{ . }}</a></dd></div>{{ end }}{{ end }}

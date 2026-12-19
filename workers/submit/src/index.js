@@ -17,8 +17,17 @@ const SINGLE = {
   'tool-link': 500,
   'tool-link-alt': 500,
   'tool-tags-other': 300,
+  // AI catalog entries (MCP servers, agent skills, plugins, agents)
+  'tool-kind': 30,
+  'tool-source': 500,
+  'tool-install': 4000,
+  'tool-runs': 20,
+  'tool-auth': 20,
 };
-const MULTI = ['tool-categories', 'tool-tags', 'tool-platforms', 'tool-fields'];
+const MULTI = ['tool-categories', 'tool-tags', 'tool-platforms', 'tool-fields', 'tool-clients'];
+const KINDS = { tool: 'Tool', 'mcp-server': 'MCP server', 'agent-skill': 'Agent skill', plugin: 'AI assistant plugin', agent: 'Research agent' };
+const RUNS = ['local', 'remote', 'both'];
+const AUTH = ['none', 'optional-key', 'required-key', 'account'];
 
 const BACK = '/submit/';
 const html = (status, title, message, site) =>
@@ -66,11 +75,19 @@ async function handle(request, env) {
     data[key] = [...new Set(values)].slice(0, 20);
   }
 
+  if (!KINDS[data['tool-kind']]) data['tool-kind'] = 'tool';
+  if (!RUNS.includes(data['tool-runs'])) data['tool-runs'] = '';
+  if (!AUTH.includes(data['tool-auth'])) data['tool-auth'] = '';
+  const ai = data['tool-kind'] !== 'tool';
+  if (!ai) for (const k of ['tool-source', 'tool-install', 'tool-runs', 'tool-auth']) data[k] = '';
+  if (!ai) data['tool-clients'] = [];
+
   const problems = [];
   if (!data['tool-name']) problems.push('the tool name');
   if (data['tool-summary'].length < 40) problems.push('a summary of at least 40 characters');
   if (!isHttp(data['tool-link'])) problems.push('a link starting with http:// or https://');
   if (data['tool-link-alt'] && !isHttp(data['tool-link-alt'])) problems.push('a valid alternative link');
+  if (data['tool-source'] && !isHttp(data['tool-source'])) problems.push('a source code link starting with http:// or https://');
   if (problems.length) return html(400, 'Please check the form', `Missing or invalid: ${problems.join(', ')}.`, site);
 
   if (env.TURNSTILE_SECRET) {
@@ -101,6 +118,18 @@ async function handle(request, env) {
     `**Fields:** ${defang(data['tool-fields'].join(', ')) || '-'}`,
     `**Platforms:** ${defang(data['tool-platforms'].join(', ')) || '-'}`,
     `**Tags:** ${defang([...data['tool-tags'], data['tool-tags-other']].filter(Boolean).join(', ')) || '-'}`,
+    ...(ai
+      ? [
+          '',
+          `**Type:** ${KINDS[data['tool-kind']]}`,
+          `**Works with:** ${defang(data['tool-clients'].join(', ')) || '-'}`,
+          data['tool-source'] ? `**Source code:** ${data['tool-source']}` : '',
+          data['tool-runs'] ? `**Runs:** ${data['tool-runs']}` : '',
+          data['tool-auth'] ? `**Needs:** ${data['tool-auth']}` : '',
+          // a code block cannot ping anyone; strip fences so the block cannot be closed early
+          data['tool-install'] ? `**Install**\n\n~~~~\n${data['tool-install'].replace(/~~~/g, '')}\n~~~~` : '',
+        ]
+      : []),
   ].filter((l, i, a) => l !== '' || a[i - 1] !== '');
   // machine readable copy for the triage workflow; "--" is escaped so the comment cannot end early
   const json = JSON.stringify(data).replace(/--/g, '\\u002d\\u002d').replace(/>/g, '\\u003e');
@@ -115,7 +144,7 @@ async function handle(request, env) {
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      title: `New tool: ${defang(data['tool-name'])}`.slice(0, 120),
+      title: `New ${ai ? KINDS[data['tool-kind']] : 'tool'}: ${defang(data['tool-name'])}`.slice(0, 120),
       body,
       labels: ['submission'],
     }),

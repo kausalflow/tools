@@ -15,10 +15,10 @@ that any MCP-capable assistant can connect to. No account or key is needed.
 
 The server has four read-only tools:
 
-- **search** finds tools for a task described in plain words, filtered by price, open source, platform, field or category.
+- **search** finds tools for a task described in plain words, filtered by price, open source, platform, field or category. It also searches the [AI catalog](/ai-catalog/): ask for "an MCP server for Zotero" or filter by kind and by the AI app it works with.
 - **alternatives** finds replacements for a product you name, such as EndNote or Grammarly, with open-source and free ones first.
-- **fetch** returns one tool's details: features, links, price, licence, platforms and whether its site still responds.
-- **list_filters** lists the categories, fields, platforms, tags and price models in use.
+- **fetch** returns one tool's details: features, links, price, licence, platforms and whether its site still responds. For MCP servers and skills it includes the install steps.
+- **list_filters** lists the categories, fields, platforms, tags, price models, kinds and AI apps in use.
 
 In Claude, ChatGPT and other apps that support [MCP Apps](https://modelcontextprotocol.io/docs/extensions/apps),
 search and alternatives results appear as tool cards with a screenshot, price and platforms, and a click opens the tool's page.

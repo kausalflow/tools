@@ -1,0 +1,13 @@
+{{- /* Install steps and AI facts of an MCP server, skill, plugin or agent. */ -}}
+{{ with .Params.install }}
+<section class="install">
+  <h2 style="font-size:26px;margin-bottom:16px">Install</h2>
+  {{ range . }}
+  <div class="install-step">
+    <div class="install-head"><span class="mono">{{ .client }}</span><button class="btn copy-btn" type="button" data-copy>Copy</button></div>
+    <pre><code class="language-{{ .lang | default "text" }}">{{ trim .code " \n" }}</code></pre>
+  </div>
+  {{ end }}
+  {{ with $.Params.source }}<p class="install-note">Check the <a href="{{ . }}" rel="noopener" target="_blank">source</a> for the current instructions before you install.</p>{{ end }}
+</section>
+{{ end }}

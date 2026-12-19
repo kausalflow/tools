@@ -4,7 +4,7 @@ date: 2020-04-26T14:25:39+02:00
 draft: false
 ---
 
-Know a tool that helps with research? Add it below. We check the link, add a screenshot,
+Know a tool, MCP server, agent skill or plugin that helps with research? Add it below. We check the link, add a screenshot,
 and a maintainer reviews it before it is listed.
 
 **All submitted content is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).**

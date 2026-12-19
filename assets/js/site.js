@@ -33,8 +33,15 @@
   var sortSel = document.getElementById('dir-sort');
   var count = document.getElementById('dir-count');
   var empty = document.getElementById('dir-empty');
-  var GROUPS = [['field', 'Field'], ['platform', 'Platform'], ['category', 'Category']];
-  var state = { q: '', sort: 'new', field: [], platform: [], category: [] };
+  // a page can choose its filters: data-groups="kind:Type,client:Works with"
+  var GROUPS = (facetBox.getAttribute('data-groups') || 'kind:Type,field:Field,platform:Platform,category:Category')
+    .split(',').map(function (g) { var i = g.indexOf(':'); return [g.slice(0, i), g.slice(i + 1)]; });
+  function emptyState() {
+    var s = { q: '', sort: 'new' };
+    GROUPS.forEach(function (g) { s[g[0]] = []; });
+    return s;
+  }
+  var state = emptyState();
 
   cards.forEach(function (c) {
     c._f = {};
@@ -114,7 +121,8 @@
       return b._date - a._date || a._name.localeCompare(b._name);
     });
     sorted.forEach(function (c) { list.appendChild(c); });
-    count.textContent = shown + (shown === 1 ? ' tool' : ' tools');
+    var noun = (list.getAttribute('data-noun') || 'tool|tools').split('|');
+    count.textContent = shown + ' ' + (shown === 1 ? noun[0] : noun[1]);
     empty.hidden = shown !== 0;
     writeUrl();
   }
@@ -132,7 +140,7 @@
   sortSel.addEventListener('change', function () { state.sort = sortSel.value; apply(); });
   var clear = document.getElementById('dir-clear');
   if (clear) clear.addEventListener('click', function () {
-    state = { q: '', sort: 'new', field: [], platform: [], category: [] };
+    state = emptyState();
     qInput.value = '';
     sortSel.value = 'new';
     buildFacets();
@@ -150,3 +158,15 @@
   buildFacets();
   apply();
 })();
+
+/* copy buttons on install steps */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-copy]');
+  if (!b || !navigator.clipboard) return;
+  var code = b.closest('.install-step').querySelector('code');
+  navigator.clipboard.writeText(code.textContent).then(function () {
+    var t = b.textContent;
+    b.textContent = 'Copied';
+    setTimeout(function () { b.textContent = t; }, 1500);
+  });
+});

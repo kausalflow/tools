@@ -12,10 +12,11 @@
 import { UI_MIME, UI_URI, uiHtml } from './ui.js';
 
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
-const SERVER = { name: 'kausalflow-tools', title: 'Tools for Academic Research', version: '1.1.0' };
+const SERVER = { name: 'kausalflow-tools', title: 'Tools for Academic Research', version: '1.2.0' };
 const TTL = 10 * 60 * 1000;
 const FACETS = { categories: 'category', tags: 'tag', fields: 'field', platforms: 'platform' };
 const PRICING = ['free', 'freemium', 'paid'];
+const KINDS = ['tool', 'mcp-server', 'agent-skill', 'plugin', 'agent'];
 const EMBED_MODEL = '@cf/baai/bge-small-en-v1.5';
 
 const INSTRUCTIONS =
@@ -23,6 +24,7 @@ const INSTRUCTIONS =
   'literature search and reading, writing, reference management, data analysis, visualization, collaboration, publishing and careers. ' +
   'Each tool records its price (free, freemium = free plan with paid upgrades, paid), whether it is open source, its platforms, ' +
   'the well-known tools it replaces, and whether its website still responds (checked weekly). ' +
+  'The AI catalog lists MCP servers, agent skills, plugins and research agents (kind), with the AI apps they work with (client) and install steps. ' +
   'Use `search` to find tools for a task (plain-language descriptions work), narrowed by price, open source, platform, field or category; ' +
   '`alternatives` to find replacements for a named product such as EndNote or Grammarly; `fetch` for one tool\'s full details. ' +
   'Prefer tools whose status is not "unreachable". Always give people the tool page link (url). Content is CC BY-SA 4.0.';
@@ -34,8 +36,10 @@ const FILTERS = {
   ...Object.fromEntries(Object.values(FACETS).map((one) => [one, { type: 'string', description: `Only tools with this ${one} (see list_filters for values)` }])),
   pricing: { type: 'string', enum: PRICING, description: 'Only tools with this price model. "free" is entirely free; "freemium" has a free plan with paid upgrades.' },
   open_source: { type: 'boolean', description: 'true for open-source tools only' },
+  kind: { type: 'string', enum: KINDS, description: 'Only this kind of entry: "tool" for apps and websites, or an AI catalog kind such as "mcp-server" or "agent-skill"' },
+  client: { type: 'string', description: 'Only MCP servers, skills or plugins that work with this AI app, e.g. "Claude Code" or "Cursor" (see list_filters)' },
 };
-const RESULT_SHAPE = '{results: [{id, title, url, summary, pricing, open_source, platforms, status}]}';
+const RESULT_SHAPE = '{results: [{id, title, url, summary, kind, pricing, open_source, platforms, status}]}';
 const TOOLS = [
   {
     name: 'search',
@@ -103,6 +107,9 @@ async function loadTools(site) {
     pricing: t.pricing || 'unknown',
     open_source: t.open_source ?? null,
     alternatives_to: t.alternatives_to || [],
+    kind: t.kind || 'tool',
+    clients: t.clients || [],
+    install: t.install || [],
     status: t.status || 'unknown',
   }));
   // keep vectors computed for the same tools, so a refresh with unchanged data costs nothing
@@ -158,9 +165,10 @@ async function similarity(env, tools, query) {
 const matches = (values, want) => !want || values.some((v) => norm(v) === norm(want));
 const passes = (t, a) =>
   matches(t.categories, a.category) && matches(t.tags, a.tag) && matches(t.fields, a.field) && matches(t.platforms, a.platform) &&
-  (!a.pricing || t.pricing === a.pricing) && (typeof a.open_source !== 'boolean' || (t.open_source === true) === a.open_source);
+  (!a.pricing || t.pricing === a.pricing) && (typeof a.open_source !== 'boolean' || (t.open_source === true) === a.open_source) &&
+  (!a.kind || t.kind === a.kind) && matches(t.clients, a.client);
 const limitOf = (a) => Math.min(Math.max(parseInt(a.limit, 10) || 10, 1), 50);
-const brief = (t) => ({ id: t.id, title: t.title, url: t.url, summary: t.summary, pricing: t.pricing, open_source: t.open_source, platforms: t.platforms, status: t.status, image: t.image || null });
+const brief = (t) => ({ id: t.id, title: t.title, url: t.url, summary: t.summary, kind: t.kind, pricing: t.pricing, open_source: t.open_source, platforms: t.platforms, status: t.status, image: t.image || null });
 // tools whose site stopped responding go last
 const dead = (t) => (t.status === 'unreachable' ? 1 : 0);
 
@@ -208,6 +216,8 @@ function asText(t) {
   return (
     `# ${t.title}\n\n${t.summary}\n` +
     (t.features.length ? `\nFeatures:\n${t.features.map((f) => `- ${f}`).join('\n')}\n` : '') +
+    (t.kind !== 'tool' ? `\nType: ${t.kind}${t.clients.length ? `, works with ${t.clients.join(', ')}` : ''}\n` : '') +
+    (t.install.length ? `\nInstall (check ${t.source || 'the source'} for current instructions):\n${t.install.map((i) => `${i.client}:\n\`\`\`${i.lang || ''}\n${String(i.code).trim()}\n\`\`\``).join('\n')}\n` : '') +
     (t.links.length ? `\nLinks:\n${t.links.map((l) => `- ${l.name}: ${l.url}`).join('\n')}\n` : '') +
     (PRICE[t.pricing] ? `\nPrice: ${PRICE[t.pricing]}` : '') +
     (t.open_source === true ? '\nOpen source: yes' : t.open_source === false ? '\nOpen source: no' : '') +
@@ -227,6 +237,8 @@ function facets(tools) {
   const out = {};
   for (const f of Object.keys(FACETS)) out[f] = count(tools.flatMap((t) => t[f]));
   out.pricing = count(tools.map((t) => t.pricing));
+  out.kinds = count(tools.map((t) => t.kind));
+  out.clients = count(tools.flatMap((t) => t.clients));
   out.alternatives_to = count(tools.flatMap((t) => t.alternatives_to));
   return out;
 }
@@ -234,7 +246,7 @@ function facets(tools) {
 // What was asked and how many results came back; nothing about who asked.
 function record(env, tool, args, count) {
   try {
-    const filters = ['category', 'tag', 'field', 'platform', 'pricing', 'open_source'].filter((k) => args[k] !== undefined).map((k) => `${k}=${args[k]}`);
+    const filters = ['category', 'tag', 'field', 'platform', 'pricing', 'open_source', 'kind', 'client'].filter((k) => args[k] !== undefined).map((k) => `${k}=${args[k]}`);
     env?.QUERIES?.writeDataPoint({ indexes: [tool], blobs: [tool, String(args.query ?? args.to ?? '').slice(0, 200), filters.join(' ')], doubles: [count] });
   } catch {
     // analytics must never break a search
