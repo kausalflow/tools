@@ -2,7 +2,7 @@
 {{- $url := site.Params.submit_url | default "" -}}
 {{- $fn := ne $url "" -}}
 {{- $repo := site.Params.github | default "kausalflow/tools" -}}
-{{- $kinds := slice (dict "v" "tool" "l" "Tool" "h" "An app, website or service") (dict "v" "mcp-server" "l" "MCP server" "h" "Connects an AI assistant to a service or files") (dict "v" "agent-skill" "l" "Agent skill" "h" "Teaches an assistant a workflow") (dict "v" "plugin" "l" "Plugin" "h" "A bundle of skills, tools and settings") (dict "v" "agent" "l" "Research agent" "h" "Does research tasks on its own") -}}
+{{- $kinds := slice (dict "v" "tool" "l" "Tool" "h" "An app, website, service or browser extension") (dict "v" "mcp-server" "l" "MCP server" "h" "Connects an AI assistant to a service or files") (dict "v" "agent-skill" "l" "Agent skill" "h" "Teaches an assistant a workflow") (dict "v" "plugin" "l" "AI assistant plugin" "h" "An add-on for Claude Code, Codex, ChatGPT or Cursor that bundles skills and tools") (dict "v" "agent" "l" "Research agent" "h" "Does research tasks on its own") -}}
 {{- $runs := slice (dict "v" "local" "l" "On your computer") (dict "v" "remote" "l" "Hosted, nothing to install") (dict "v" "both" "l" "Locally or hosted") -}}
 {{- $auth := slice (dict "v" "none" "l" "No account or key") (dict "v" "optional-key" "l" "Optional API key") (dict "v" "required-key" "l" "An API key") (dict "v" "account" "l" "An account with the service") -}}
 {{- if $fn -}}
@@ -46,7 +46,7 @@
   </div>
 
   <div class="ai-fields" id="ai-fields">
-    <h3 class="label" style="font-size:20px;margin:8px 0 4px">For MCP servers, skills and plugins</h3>
+    <h3 class="label" style="font-size:20px;margin:8px 0 4px">For MCP servers, agent skills and AI assistant plugins</h3>
     <p class="help" style="margin-bottom:16px">These show on the entry page so people can install it. Skip this part for ordinary tools.</p>
     <fieldset class="field"><legend class="label">Works with</legend>
       {{ range $tax.clients }}<label class="checkbox"><input type="checkbox" data-group="clients" {{ if $fn }}name="tool-clients"{{ end }} value="{{ . }}"> {{ . }}</label>{{ end }}

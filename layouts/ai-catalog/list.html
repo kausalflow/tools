@@ -2,9 +2,9 @@
 {{- $ai := where (where site.RegularPages "Type" "tools") "Params.ai_kind" "in" (slice "mcp-server" "agent-skill" "plugin" "agent") -}}
 <section class="page-head"><div class="wrap">
   <h1>AI catalog</h1>
-  <p>MCP servers, agent skills and plugins that give AI assistants such as Claude, ChatGPT and Cursor access to papers, data, notebooks and reference managers. Each entry shows which assistants it works with and how to install it.</p>
+  <p>MCP servers, agent skills and AI assistant plugins that give AI assistants such as Claude, ChatGPT and Cursor access to papers, data, notebooks and reference managers. Each entry shows which assistants it works with and how to install it.</p>
   <div class="kind-grid">
-    {{ range $k, $blurb := dict "mcp-server" "Connect an assistant to a service or your files" "agent-skill" "Teach an assistant a research workflow" "plugin" "Bundles of skills, tools and settings" "agent" "Assistants that do research tasks on their own" }}
+    {{ range $k, $blurb := dict "mcp-server" "Connect an assistant to a service or your files" "agent-skill" "Teach an assistant a research workflow" "plugin" "Add-ons for Claude Code, ChatGPT and other assistants" "agent" "Assistants that do research tasks on their own" }}
     {{ $label := partial "kind-label.html" $k }}
     {{ $n := 0 }}{{ range $ai }}{{ if eq .Params.ai_kind $k }}{{ $n = add $n 1 }}{{ end }}{{ end }}
     {{ if $n }}

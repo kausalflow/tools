@@ -114,7 +114,7 @@ def normalize(raw, sid, created):
 
 
 KIND_LABELS = {"tool": "tool", "app or website": "tool", "mcp server": "mcp-server", "agent skill": "agent-skill",
-               "skill": "agent-skill", "plugin": "plugin", "research agent": "agent", "agent": "agent"}
+               "skill": "agent-skill", "plugin": "plugin", "ai assistant plugin": "plugin", "research agent": "agent", "agent": "agent"}
 RUNS_LABELS = {"on your computer": "local", "hosted": "remote", "hosted, nothing to install": "remote",
                "locally or hosted": "both", "either": "both"}
 AUTH_LABELS = {"no account or key": "none", "optional api key": "optional-key", "an api key": "required-key",

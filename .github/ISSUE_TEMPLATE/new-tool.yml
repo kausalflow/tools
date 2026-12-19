@@ -17,7 +17,7 @@ body:
         - Tool
         - MCP server
         - Agent skill
-        - Plugin
+        - AI assistant plugin
         - Research agent
       default: 0
   - type: input
@@ -78,7 +78,7 @@ body:
       description: Comma separated, optional.
   - type: markdown
     attributes:
-      value: "**For MCP servers, skills and plugins only.** Skip the rest for ordinary tools."
+      value: "**For MCP servers, agent skills and AI assistant plugins only.** Skip the rest for ordinary tools."
   - type: input
     id: clients
     attributes:

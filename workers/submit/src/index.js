@@ -25,7 +25,7 @@ const SINGLE = {
   'tool-auth': 20,
 };
 const MULTI = ['tool-categories', 'tool-tags', 'tool-platforms', 'tool-fields', 'tool-clients'];
-const KINDS = { tool: 'Tool', 'mcp-server': 'MCP server', 'agent-skill': 'Agent skill', plugin: 'Plugin', agent: 'Research agent' };
+const KINDS = { tool: 'Tool', 'mcp-server': 'MCP server', 'agent-skill': 'Agent skill', plugin: 'AI assistant plugin', agent: 'Research agent' };
 const RUNS = ['local', 'remote', 'both'];
 const AUTH = ['none', 'optional-key', 'required-key', 'account'];
 
