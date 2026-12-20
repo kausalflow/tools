@@ -27,7 +27,8 @@ flag in `scripts/triage/publish.sh`.
 
 **Backlog.** Run the "Re-screen open submission PRs" workflow (Actions tab) on PRs triaged before this
 existed. It defaults to a dry run that only lists what it would do in the job summary; run it again with
-`dry_run` off to label them: clear ones get `auto-merge` and CI, the rest get `screened` and wait for you.
+`dry_run` off to label them: clear ones get `auto-merge` and CI, duplicates of an entry or of an older
+open PR get `duplicate`, and the rest get `screened` and wait for you.
 
 Setup: [anonymous-submissions.md](anonymous-submissions.md) (worker), [previews.md](previews.md) (PR previews),
 [hosting-github-pages.md](hosting-github-pages.md) (site).
@@ -38,7 +39,8 @@ Setup: [anonymous-submissions.md](anonymous-submissions.md) (worker), [previews.
 | --- | --- |
 | Name, summary (40+ characters) and http(s) link present | needs-info |
 | Link loads (public hosts only, redirects re-checked) | needs-info |
-| Same URL already listed | reject (duplicate) |
+| Same URL already listed, or already submitted in an open PR | reject (duplicate) |
+| Same name, or another of its links already listed | warning (no auto-merge) |
 | Similar slug already exists | warning, slug gets a suffix |
 | Categories, fields and platforms map to `scripts/triage/taxonomy.yaml` | unknown values dropped, defaults used, noted in the report |
 | MCP server, skill or plugin: type, "works with", source, install step | unknown AI apps dropped; no install step gives needs-info |
@@ -47,7 +49,10 @@ Setup: [anonymous-submissions.md](anonymous-submissions.md) (worker), [previews.
 It also downloads the submitted image or takes a 1280x800 screenshot of the page.
 Each PR body is the report, so the review is one page.
 
-Pull requests that change `content/tools/` are validated by `validate.yml` against the same taxonomy, and the site is built. Bot PRs show the result as the `validate (bot PR)` status.
+Pull requests that change `content/tools/` are validated by `validate.yml` against the same taxonomy, and the site is built.
+New entries also fail CI when any of their links, their source or their name is already used by another entry
+on the default branch (as it is when CI runs; play.google.com and youtube.com links keep their `?id=`).
+The auto-merge step repeats that check right before merging, one merge at a time. Bot PRs show the result as the `validate (bot PR)` status.
 
 ## One-time setup
 

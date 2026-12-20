@@ -1,6 +1,8 @@
 ---
 author: Samuel Anderson
 title: Enago Read
+aliases:
+- /tools/rax/
 summary: Enago Read is an AI assistant that speeds up the literature review process, offering summaries and key insights to save researchers reading time. It boosts productivity with advanced AI technology and the Copilot feature, enabling real-time questions for deeper comprehension of extensive literature. (It was called RAx.)
 images:
 - path: www.read.enago.com_.jpg
@@ -33,6 +35,8 @@ fields:
 links:
 - name: read.enago.com
   link: https://www.read.enago.com
+- name: raxter.io (old name RAx)
+  link: https://raxter.io
 plans:
 - name: null
   description: null

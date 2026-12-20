@@ -1,6 +1,8 @@
 ---
 author: LM
 title: A.R.I.A. (Aria)
+aliases:
+- /tools/zotero-ra/
 summary: Aria is Your AI Research Assistant Powered by Large Language Models
 images:
 - path: aria-ai-assistant-screenshot.png
