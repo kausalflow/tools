@@ -2,13 +2,15 @@
 """Re-run the relevance screen on an entry from an open submission PR (the backlog
 that was triaged before auto-merge existed) and decide whether it may be auto-merged.
 
-Usage: rescreen.py ENTRY_FILE --slug SLUG --out RESULT.json
-ENTRY_FILE is the PR's content/tools/<slug>.md, copied out of the PR; the current
-checkout (the default branch) is used for the duplicate check.
+Usage: rescreen.py ENTRY_FILE --slug SLUG --pr N --open-prs OPEN.json --out RESULT.json
+       rescreen.py --dump-open-prs OPEN.json      (once per run: entries added by open PRs)
+ENTRY_FILE is the PR's content/tools/<slug>.md, copied out of the PR. Duplicates (same link,
+source or name) are looked for in the current checkout (the default branch) and in older open PRs.
 Prints a short Markdown report to stdout. Needs ANTHROPIC_API_KEY.
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -18,10 +20,19 @@ from triage import decide_auto_merge, llm_screen, probe
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("entry")
-    ap.add_argument("--slug", required=True)
-    ap.add_argument("--out", required=True)
+    ap.add_argument("entry", nargs="?")
+    ap.add_argument("--slug")
+    ap.add_argument("--out")
+    ap.add_argument("--pr", type=int, default=0)
+    ap.add_argument("--open-prs", help="JSON written by --dump-open-prs")
+    ap.add_argument("--dump-open-prs", metavar="FILE")
     a = ap.parse_args()
+    if a.dump_open_prs:
+        rows = [{"pr": n, "path": p, "fm": fm} for n, p, fm in kf.open_pr_entries(os.environ["GITHUB_REPOSITORY"])]
+        Path(a.dump_open_prs).write_text(json.dumps(rows, default=str))
+        return
+    if not (a.entry and a.slug and a.out):
+        ap.error("ENTRY_FILE, --slug and --out are required")
 
     errors, warnings = [], []
     try:
@@ -32,11 +43,16 @@ def main():
         errors.append(f"Entry could not be read: {str(e)[:120]}")
 
     link = next((l.get("link") for l in fm.get("links") or [] if isinstance(l, dict) and l.get("link")), "")
-    urls, slugs = kf.existing_entries()
-    if link and kf.normalize_url(str(link)) in urls:
-        errors.append(f"Already listed as content/tools/{urls[kf.normalize_url(str(link))]}.")
-    if a.slug.lower() in slugs:
-        errors.append(f"content/tools/{a.slug}.md already exists on the default branch.")
+    idx = kf.dup_index_from_dir()
+    if a.open_prs:
+        # only older PRs count, so the first submission of a tool can still go ahead
+        for row in sorted(json.loads(Path(a.open_prs).read_text()), key=lambda r: r["pr"]):
+            if row["pr"] < a.pr:
+                idx.add(f"PR #{row['pr']}", row["fm"])
+    duplicates = idx.find(fm) if fm else []
+    if (kf.TOOLS_DIR / f"{a.slug}.md").exists() and not duplicates:
+        duplicates.append(f"duplicate: content/tools/{a.slug}.md already exists on the default branch")
+    errors += [d[0].upper() + d[1:] + "." for d in duplicates]
 
     page = probe(str(link)) if link else {"ok": False}
     if link and not page["ok"]:
@@ -50,10 +66,13 @@ def main():
 
     verdict = "needs-info" if errors else "ready"
     auto, why = decide_auto_merge(verdict, llm, errors, warnings, fm)
-    result = {"auto_merge": auto, "reason": why, "llm": llm, "errors": errors}
+    if duplicates:
+        why = "duplicate of an existing entry or an older open PR"
+    result = {"auto_merge": auto, "reason": why, "llm": llm, "errors": errors, "duplicate": bool(duplicates)}
     Path(a.out).write_text(json.dumps(result, indent=2, ensure_ascii=False))
 
-    lines = [f"### Re-screen: {'✅ auto-merge once CI passes' if auto else '👀 left for a maintainer'}", "",
+    head = "✅ auto-merge once CI passes" if auto else "🔁 duplicate" if duplicates else "👀 left for a maintainer"
+    lines = [f"### Re-screen: {head}", "",
              f"- Relevance screen: **{llm['relevant']}**"
              + (f" ({llm['confidence']} confidence)" if llm.get("confidence") else "")
              + (f" — {llm['reason']}" if llm.get("reason") else ""),

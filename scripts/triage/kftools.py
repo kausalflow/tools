@@ -137,3 +137,111 @@ def validate_ai_fields(fm):
     if kind not in (None, "tool") and not fm.get("install"):
         problems.append(f"a {kind} entry needs at least one install step")
     return problems
+
+
+# ---------------------------------------------------------------- duplicates across entries and open PRs
+
+# a bare host on these sites says nothing about which tool it is
+GENERIC_HOSTS = {"github.com", "gitlab.com", "chrome.google.com", "chromewebstore.google.com", "apps.apple.com",
+                 "play.google.com", "huggingface.co", "pypi.org", "npmjs.com", "addons.mozilla.org", "marketplace.visualstudio.com"}
+
+
+def norm_title(title):
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", str(title or "")).lower())
+
+
+# on these hosts the query string names the item (play.google.com/store/apps/details?id=...)
+QUERY_HOSTS = {"play.google.com", "youtube.com", "m.youtube.com"}
+
+
+def entry_urls(fm):
+    """Normalized URLs that identify an entry: every link, plus source."""
+    raw = [l.get("link") for l in fm.get("links") or [] if isinstance(l, dict)] + [fm.get("source")]
+    out = set()
+    for u in raw:
+        n = normalize_url(str(u)) if u else ""
+        if n and n.split("/")[0] in QUERY_HOSTS:
+            q = urlparse(str(u).strip()).query
+            n += f"?{q}" if q else ""
+        if n and n not in GENERIC_HOSTS:
+            out.add(n)
+    return out
+
+
+class DupIndex:
+    """Where each URL and normalized title is already used: 'content/tools/x.md' or 'PR #12'."""
+
+    def __init__(self):
+        self.urls, self.titles = {}, {}
+
+    def add(self, where, fm):
+        for u in entry_urls(fm):
+            self.urls.setdefault(u, where)
+        t = norm_title(fm.get("title"))
+        if len(t) >= 3:
+            self.titles.setdefault(t, where)
+
+    def hits(self, fm, skip=None):
+        """[(kind, value, where)] with kind 'url' or 'name'; entries labelled skip (the entry itself) are ignored."""
+        out = []
+        for u in sorted(entry_urls(fm)):
+            w = self.urls.get(u)
+            if w and w != skip:
+                out.append(("url", u, w))
+        w = self.titles.get(norm_title(fm.get("title")))
+        if w and w != skip and all(h[2] != w for h in out):
+            out.append(("name", str(fm.get("title")), w))
+        return out
+
+    def find(self, fm, skip=None):
+        """Problems for fm, as sentences."""
+        return [f"duplicate: {'the name ' + repr(v) if k == 'name' else v} is already used by {w}"
+                for k, v, w in self.hits(fm, skip)]
+
+
+def dup_index_from_dir(directory=TOOLS_DIR, exclude=None):
+    idx = DupIndex()
+    for f in sorted(Path(directory).glob("*.md")):
+        if f.name.startswith("_") or f.name == exclude:
+            continue
+        try:
+            idx.add(f"content/tools/{f.name}", read_front_matter(f))
+        except Exception:
+            continue
+    return idx
+
+
+def parse_front_matter_text(text):
+    m = re.match(r"^---\s*\n(.*?)\n---\s*(\n|$)", text, re.S)
+    data = yaml.safe_load(m.group(1)) if m else None
+    return data if isinstance(data, dict) else {}
+
+
+def open_pr_entries(repo):
+    """[(number, path, front matter)] for each open PR that adds tool entries. Needs gh and GH_TOKEN."""
+    import json
+    import subprocess
+
+    def gh(path, raw=False):
+        cmd = ["gh", "api", path] + (["-H", "Accept: application/vnd.github.raw"] if raw else [])
+        return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+
+    out = []
+    page = 1
+    while True:
+        prs = json.loads(gh(f"repos/{repo}/pulls?state=open&per_page=100&page={page}"))
+        for pr in prs:
+            if pr["head"]["repo"] is None or pr["head"]["repo"]["full_name"] != repo:
+                continue
+            files = json.loads(gh(f"repos/{repo}/pulls/{pr['number']}/files?per_page=100"))
+            for f in files:
+                p = f["filename"]
+                if f["status"] == "added" and re.match(r"^content/tools/[^_/][^/]*\.md$", p):
+                    try:
+                        fm = parse_front_matter_text(gh(f"repos/{repo}/contents/{p}?ref={pr['head']['sha']}", raw=True))
+                    except Exception:
+                        continue
+                    out.append((pr["number"], p, fm))
+        if len(prs) < 100:
+            return out
+        page += 1

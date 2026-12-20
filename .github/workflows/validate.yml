@@ -93,6 +93,10 @@ jobs:
     needs: validate
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # one merge at a time, so two PRs for the same tool cannot both pass the duplicate check below
+    concurrency:
+      group: auto-merge
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
@@ -122,11 +126,35 @@ jobs:
           jq -e '[.files[].path | select(test("^(content/tools/[a-z0-9-]+\\.md|static/images/tools/[a-z0-9-]+/[a-z0-9-]+\\.png)$") | not)] | length == 0' <<<"$pr" >/dev/null || why="touches other files"
           if [ -n "$why" ]; then echo "Not auto-merging: $why"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
 
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.go == 'true'
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.go == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Duplicate check against the default branch as it is now
+        if: steps.check.outputs.go == 'true'
+        run: |
+          pip install -q pyyaml
+          git fetch -q origin master
+          python scripts/triage/validate_entries.py --changed origin/master
+
       - name: Merge
         if: steps.check.outputs.go == 'true'
         run: |
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Auto-merging: the relevance screen marked this clearly relevant with high confidence, and CI passed ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)). Revert the merge commit to undo."
           gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$SHA"
+
+      - name: Hand back to a maintainer
+        if: failure() && steps.check.outputs.go == 'true'
+        run: |
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label auto-merge
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Not auto-merged: the last check failed, most likely a duplicate of an entry merged since ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)). Left for a maintainer."
 
       - name: Publish the site
         # a merge made with the workflow token starts no push workflows, so deploy explicitly

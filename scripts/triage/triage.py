@@ -405,7 +405,7 @@ def map_terms(kind, values, fallback, notes):
     return out
 
 
-def triage(sub, out_dir, existing_urls, existing_slugs, do_screenshot=True):
+def triage(sub, out_dir, existing_urls, existing_slugs, do_screenshot=True, dup_idx=None):
     errors, warnings, notes = [], [], []
     verdict = "ready"
 
@@ -426,17 +426,31 @@ def triage(sub, out_dir, existing_urls, existing_slugs, do_screenshot=True):
             n += 1
         slug = f"{slug}-{n}"
 
+    # same link, source or name as an entry or an open submission PR (dup_idx, built in main)
+    other_dups = []
+    if dup_idx and not dup_of:
+        probe_fm = {"title": sub["name"], "links": [{"link": sub["link"]}, {"link": sub["link_alt"]}], "source": sub["source"]}
+        for kind, value, where in dup_idx.hits(probe_fm):
+            if kind == "url" and where.startswith("PR #"):
+                other_dups.append(f"Already submitted in {where} (same link: {value}).")
+            else:
+                warnings.append(f"{'The name ' + repr(value) if kind == 'name' else value} is already used by {where}; "
+                                "check this is a different tool.")
+
     page = {"ok": False}
     if scheme_ok:
         page = probe(sub["link"])
         if not page["ok"]:
             errors.append(f"The link does not load ({page['status'] or page['error'] or 'no response'}).")
 
-    llm = llm_screen(sub, page) if not errors and not dup_of else {"relevant": "skipped", "reason": "not run", "flags": []}
+    llm = llm_screen(sub, page) if not errors and not dup_of and not other_dups else {"relevant": "skipped", "reason": "not run", "flags": []}
 
     if dup_of:
         verdict = "reject"
         errors.append(f"Already listed as content/tools/{dup_of}.")
+    elif other_dups:
+        verdict = "reject"
+        errors += other_dups
     elif llm["relevant"] == "no":
         verdict = "reject"
         errors.append(f"Relevance screen: not a fit. {llm['reason']}")
@@ -568,16 +582,25 @@ def main():
         subs = from_csv(a.csv)
 
     urls, slugs = kf.existing_entries()
+    dup_idx = kf.dup_index_from_dir()
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if repo and os.environ.get("GH_TOKEN"):
+        try:
+            for number, _path, fm in kf.open_pr_entries(repo):
+                dup_idx.add(f"PR #{number}", fm)
+        except Exception as e:  # the open-PR check is extra; never block triage on it
+            print(f"open PR duplicate check skipped: {e}", file=sys.stderr)
     results = []
     for sub in subs:
         if sub["id"] in skip or (only and sub["id"] not in only):
             continue
         if a.since and not only and sub["created"] and sub["created"] < a.since:
             continue
-        r = triage(sub, a.out, urls, slugs, do_screenshot=not a.no_screenshot)
+        r = triage(sub, a.out, urls, slugs, do_screenshot=not a.no_screenshot, dup_idx=dup_idx)
         results.append(r)
         slugs.add(r["slug"])
         urls.setdefault(kf.normalize_url(sub["link"]), f"{r['slug']}.md")
+        dup_idx.add(f"content/tools/{r['slug']}.md", {"title": sub["name"], "links": [{"link": sub["link"]}]})
         print(f"{r['verdict']:<10} {r['id']} {r['name']}", flush=True)
         if len(results) >= a.limit:
             break

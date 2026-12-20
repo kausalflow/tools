@@ -2,8 +2,9 @@ name: Re-screen open submission PRs
 
 # For the backlog of submission PRs opened before auto-merge existed: re-runs the relevance screen
 # (scripts/triage/rescreen.py) on each open, non-draft PR labelled `ready`. Clearly relevant ones get the
-# `auto-merge` label and CI (validate.yml), which merges them when it passes; the rest are labelled
-# `screened` and wait for a maintainer. With dry_run (the default) it only writes the job summary.
+# `auto-merge` label and CI (validate.yml), which merges them when it passes. Duplicates of an existing
+# entry or of an older open PR (same link, source or name) get `duplicate`; the rest get `screened`
+# and wait for a maintainer. With dry_run (the default) it only writes the job summary.
 
 on:
   workflow_dispatch:
@@ -52,6 +53,7 @@ jobs:
         run: |
           gh label create auto-merge --color 0e8a16 --force >/dev/null
           gh label create screened --color c5def5 --description "Re-screened; waits for a maintainer" --force >/dev/null
+          gh label create duplicate --color cfd3d7 --force >/dev/null
 
       - name: Re-screen
         run: |
@@ -59,11 +61,12 @@ jobs:
           [ -n "$ANTHROPIC_API_KEY" ] || { echo "ANTHROPIC_API_KEY is not set"; exit 1; }
           base="$(git rev-parse --abbrev-ref HEAD)"
           mkdir -p /tmp/rescreen
+          (cd scripts/triage && python rescreen.py --dump-open-prs /tmp/rescreen/open-prs.json)
           echo "| PR | Entry | Result |" >> "$GITHUB_STEP_SUMMARY"
           echo "| --- | --- | --- |" >> "$GITHUB_STEP_SUMMARY"
           n=0
           for pr in $(gh pr list --state open --label ready --label triage --limit 500 --json number,isDraft,labels \
-                        --jq '.[] | select(.isDraft | not) | select([.labels[].name] | (index("auto-merge") or index("screened")) | not) | .number'); do
+                        --jq '.[] | select(.isDraft | not) | select([.labels[].name] | (index("auto-merge") or index("screened") or index("duplicate")) | not) | .number' | sort -n); do
             [ "$n" -lt "$LIMIT" ] || break
             n=$((n + 1))
             # exactly one added entry, read from the PR head without checking it out
@@ -72,17 +75,20 @@ jobs:
             slug="$(basename "$path" .md)"
             git fetch -q origin "pull/$pr/head"
             git show "FETCH_HEAD:$path" > "/tmp/rescreen/$slug.md"
-            (cd scripts/triage && python rescreen.py "/tmp/rescreen/$slug.md" --slug "$slug" --out "/tmp/rescreen/$slug.json") > "/tmp/rescreen/$slug-report.md"
+            (cd scripts/triage && python rescreen.py "/tmp/rescreen/$slug.md" --slug "$slug" --pr "$pr" \
+              --open-prs /tmp/rescreen/open-prs.json --out "/tmp/rescreen/$slug.json") > "/tmp/rescreen/$slug-report.md"
             auto="$(jq -r .auto_merge "/tmp/rescreen/$slug.json")"
             reason="$(jq -r .reason "/tmp/rescreen/$slug.json" | tr -d '|\r\n')"
-            echo "| #$pr | $slug | $([ "$auto" = true ] && echo "**auto-merge**" || echo "maintainer") ($reason) |" >> "$GITHUB_STEP_SUMMARY"
+            dup="$(jq -r .duplicate "/tmp/rescreen/$slug.json")"
+            label=screened; [ "$dup" = true ] && label=duplicate; [ "$auto" = true ] && label=auto-merge
+            echo "| #$pr | $slug | **$label** ($reason) |" >> "$GITHUB_STEP_SUMMARY"
             [ "$DRY_RUN" = "true" ] && continue
             gh pr comment "$pr" --body-file "/tmp/rescreen/$slug-report.md"
             if [ "$auto" = true ]; then
               gh pr edit "$pr" --add-label auto-merge
               gh workflow run validate.yml --ref "$base" -f pr="$pr"
             else
-              gh pr edit "$pr" --add-label screened
+              gh pr edit "$pr" --add-label "$label"
             fi
           done
           echo "$n PRs screened" >> "$GITHUB_STEP_SUMMARY"
