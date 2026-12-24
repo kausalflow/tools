@@ -1,6 +1,6 @@
 ---
 title: Taskade
-summary: Taskade is a beautiful project management tool for both personal use and team collaborations. Taskade ships with task management and note-taking tools.
+summary: Taskade is a workspace for projects, AI agents and automations, for personal use and for teams.
 images:
 - path: taskade_project.jpg
 - path: taskade_agenda.jpg
