@@ -1,7 +1,7 @@
 ---
 author: NooScience
 title: NooScience
-summary: NooScience helps researchers find open research tasks linked to scientific papers. Contributors can choose a task and submit their work for human review.
+summary: "Living pages for research papers: a plain-language summary, the paper's data and code, questions to the authors and what later studies found."
 images:
 - path: home.png
 categories:
